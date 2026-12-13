@@ -1,0 +1,4 @@
+interface:
+  display_name: "Workstream"
+  short_description: "Plan, schedule and resume one verified section at a time"
+  default_prompt: "Use $workstream to plan a workstream, gather decisions and preview the schedule before starting."

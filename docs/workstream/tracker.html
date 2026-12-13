@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Workstream tracker · Prototype</title>
+  <link rel="icon" href="media/skull.svg">
+  <link rel="stylesheet" href="tracker.css">
+  <link rel="stylesheet" href="controls.css">
+  <script defer src="example.js"></script>
+  <script defer src="simulation.js"></script>
+  <script defer src="controls.js"></script>
+  <script defer src="tracker.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap top">
+      <div id="identity"></div>
+      <nav aria-label="Workstream" id="pages"></nav>
+    </div>
+  </header>
+  <div class="wrap">
+    <section id="banner" aria-label="Workstream progress"></section>
+    <section id="runner" aria-label="Simulated work schedule"></section>
+    <div class="strip">
+      <div id="progress"></div>
+      <div class="tools">
+        <span id="mode"></span>
+        <button type="button" id="copy">Copy for chat</button>
+      </div>
+    </div>
+    <div id="problem" role="alert" hidden></div>
+    <main id="main" tabindex="-1">
+      <noscript>Turn on JavaScript to use the interactive tracker.</noscript>
+    </main>
+    <footer>
+      <span>Prototype · Sample decisions stay separate from the games.</span>
+      <a id="alternate"></a>
+    </footer>
+  </div>
+  <dialog id="viewer" aria-label="Evidence viewer">
+    <button type="button" class="close" aria-label="Close viewer"></button>
+    <div id="full"></div>
+    <div id="caption"></div>
+  </dialog>
+  <dialog id="control" aria-labelledby="control-title"></dialog>
+  <dialog id="summary" aria-label="Copy for chat">
+    <button type="button" class="close" aria-label="Close summary"></button>
+    <h2>Review summary</h2>
+    <p>Select the text and copy it into chat.</p>
+    <textarea readonly rows="10" aria-label="Review summary"></textarea>
+  </dialog>
+  <div role="status" id="toast"></div>
+</body>
+</html>

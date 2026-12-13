@@ -59,6 +59,9 @@ capabilities:
   backlog-execution:
     label: "Backlog Execution"
     description: "Run conflict-free parallel work waves."
+  scheduled-delivery:
+    label: "Scheduled Delivery"
+    description: "Run one section at a time in Codex Desktop with saved decisions, evidence and handoffs."
   dual-blitz-orchestration:
     label: "Dual Blitz Orchestration"
     description: "Split execution into two isolated main-agent blitz lanes."

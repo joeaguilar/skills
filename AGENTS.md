@@ -164,6 +164,8 @@ Read `codex/FLEET.md` for the active operating model and archive replacements.
   updates, and evidence-backed closure; status requests remain read-only.
 - `mission` is the substantive build workflow; `blitz` is the parallel executor
   for independently owned tasks. No other orchestration layer is required.
+- Use `workstream` for scheduled Codex Desktop work. Collect answers up front
+  and hand off one verified section or part per run through the tracker.
 - Planning and review skills are on demand. They recommend utilities rather
   than locking work behind tracker initialization or another skill's enablement.
 - The audit command is standalone. Role prompts in `codex/archived/agents/` are
@@ -199,13 +201,13 @@ node --check codex/scripts/skill-tree.js
 For registry or UI changes, run a local server and verify the explorer in a browser:
 
 - Launch from the repo root at `http://127.0.0.1:8765/` (or another free port).
-- Codex shows 37 active primitives: 36 skills (31 local + 5 system), no role
+- Codex shows 38 active primitives with 37 skills (32 local + 5 system), no role
   agents, and one slash command. Confirm counts from the registry when changing it.
 - Claude hides Codex-only payloads and system skills, loads its own markdown,
   and retains the active Claude peers declared in `PLATFORM_ONLY.tsv`.
 - Retired workflows and role agents are absent from the Codex tree and registry.
 - Platform and scope switches preserve independent manifest/provider state.
-- `mission`, `blitz`, planning/review skills, and the audit command are available
+- `mission`, `blitz`, `workstream`, planning/review skills, and the audit command are available
   without artificial prerequisite locks. Optional utility recommendations resolve.
 - Skills, agents, and commands retain separate tabs, including an empty Codex agent tab.
 - Scan and Markdown Explorer still inspect selected active payloads. The archive

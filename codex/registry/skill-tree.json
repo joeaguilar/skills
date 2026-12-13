@@ -59,7 +59,7 @@
     "execution": {
       "label": "Execution",
       "accent": "#ff7f50",
-      "description": "One core-first build workflow and one parallel backlog executor."
+      "description": "Build features, schedule workstreams and execute independent backlog tasks."
     },
     "forge": {
       "label": "Forge",
@@ -112,6 +112,9 @@
     },
     "backlog-execution": {
       "label": "Backlog Execution"
+    },
+    "scheduled-delivery": {
+      "label": "Scheduled Delivery"
     },
     "sprint-review": {
       "label": "Sprint Review"
@@ -706,6 +709,34 @@
       "position": {
         "x": 45,
         "y": 52
+      }
+    },
+    "workstream": {
+      "path": "skills/workstream",
+      "platforms": {
+        "codex": {
+          "path": "skills/workstream"
+        }
+      },
+      "group": "execution",
+      "tier": 3,
+      "icon": "WKS",
+      "theme": "water",
+      "title": "Workstream",
+      "summary": "Settle decisions up front and run one section per Desktop check with a shared tracker.",
+      "provides": [
+        "scheduled-delivery"
+      ],
+      "requires": [],
+      "recommends": [
+        "issue-tracker",
+        "code-graph",
+        "gate-runner"
+      ],
+      "unlockedBy": [],
+      "position": {
+        "x": 34,
+        "y": 108
       }
     },
     "blitz": {

@@ -1,0 +1,7 @@
+{
+  "answers": {
+    "Kiosk": "Light the kiosk sign",
+    "R1pass": "Proceed when the checks pass. Save pacing for my playtest.",
+    "Capture": "Accept timestamped frames and a passing input test."
+  }
+}

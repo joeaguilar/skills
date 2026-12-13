@@ -1,7 +1,7 @@
 # Lean Codex fleet
 
-The active fleet contains 31 local skills, five bundled system copies, no
-standalone role agents, and one audit command: 37 primitives. The registry is
+The 38 active primitives include 32 local skills, five bundled system copies,
+one audit command and no standalone role agents. The registry is
 the source of truth for counts. Claude payloads and workflows are unchanged.
 
 ## Working defaults
@@ -18,9 +18,12 @@ This machine's global rules require every build, test, and lint gate through
   dependencies. Read its skill for the entire lifecycle. Status questions are
   read-only; implementation of a tracked task includes routine state updates.
   Do not initialize tracking or file tickets just to make a workflow run.
-- `mission` is the single substantive build workflow. It includes focused
+- `mission` is the default substantive build workflow. It includes focused
   investigation and optional risk-based independent review. Routine edits do
   not need a named workflow. Commit only under the existing authorization policy.
+- Use `workstream` for a sequence of Codex Desktop runs. Collect decisions
+  up front, then have one worker verify a section or part and save evidence
+  and a handoff in the tracker. A dry run leaves live schedules untouched.
 - `blitz` is the single parallel executor. Use independent ownership, targeted
   worker checks, and one integrated gate after writers finish. `--commit-waves`
   requests coordinator commits explicitly. No nested executors or fixed scout
@@ -29,7 +32,7 @@ This machine's global rules require every build, test, and lint gate through
   the user invokes it or a project's `AGENTS.md` carries its opt-in line. While
   on, it decides how work is committed, branched, verified and written up for a
   human reviewer, and it outranks conflicting commit and PR defaults here.
-  `mission` and `blitz` still decide what work is done.
+  `mission`, `workstream` and `blitz` still decide what work is done.
 - Planning, roadmap, review, and specialist resources are on demand. Ask only
   about material unresolved decisions. Preserve required human acceptance.
 

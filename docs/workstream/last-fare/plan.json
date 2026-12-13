@@ -1,0 +1,173 @@
+{
+  "name": "Last Fare",
+  "title": "The first hour",
+  "subtitle": "Roosevelt to Harrison · Four planned runs",
+  "art": "cover.png",
+  "icon": "skull.svg",
+  "accent": "#8de1cd",
+  "goal": "Reach the Harrison review with both branches verified. Keep the playtest and the final decision with the director.",
+  "checkpoint": "Sample P01 · Saved transfer approved in the prototype",
+  "delivery": "Rehearsal only. Use illustrative evidence and sample checkpoints. No game edits, commits, releases or Desktop tasks.",
+  "schedule": {
+    "mode": "until",
+    "start": "09:00",
+    "minutes": 30,
+    "zone": "America/Chicago",
+    "until": "R2",
+    "cutoff": "11:00",
+    "limit": 0
+  },
+  "questions": [
+    {
+      "id": "Kiosk",
+      "prompt": "How should players find the food detour?",
+      "why": "Carried forward from the prototype’s kiosk answer. It guides the second part of P02.",
+      "options": [
+        "Light the kiosk sign",
+        "Mark it on the map",
+        "Leave it unmarked"
+      ]
+    },
+    {
+      "id": "R1pass",
+      "prompt": "May Car 5583 start after First footsteps?",
+      "why": "All three survivors must reach the train by both routes. Show the visual warning with sound off. One live circuit can proceed independently.",
+      "options": [
+        "Proceed when the checks pass. Save pacing for my playtest.",
+        "Wait for my review before starting Car 5583."
+      ]
+    },
+    {
+      "id": "Capture",
+      "prompt": "If recording fails, what proves the visual warning?",
+      "why": "This fallback covers the visual cue only. The timing of the train sound needs its own evidence.",
+      "options": [
+        "Accept timestamped frames and a passing input test.",
+        "Require the clip. Hold Car 5583 until I review it."
+      ]
+    }
+  ],
+  "sections": [
+    {
+      "id": "P02",
+      "title": "The empty platform",
+      "review": false,
+      "needs": [],
+      "parts": [
+        "Direct route",
+        "Kiosk detour and warning"
+      ],
+      "task": "Get the survivor from Roosevelt to the train, with an optional detour for food.",
+      "verify": "Check all three survivors on both routes. Show the cue before the encounter with sound off and verify the train audio separately.",
+      "sample": [
+        {
+          "result": "The direct route reaches the train. The kiosk and muted cue remain untested.",
+          "evidence": [
+            "Direct route · Three survivors reached the platform exit."
+          ],
+          "next": "Resume at the platform fixture. Add the kiosk clue and test both routes with sound off."
+        },
+        {
+          "result": "All six traversals passed. Recording failed. Timestamped frames and the input test are available. The train is audible before motion.",
+          "evidence": [
+            "Route matrix · 3 survivors × 2 routes, 6 of 6 reached the train.",
+            "Frames · 00:04.200 warning visible, 00:05.000 encounter starts. Audio muted.",
+            "Input test · The warning appeared on both routes before the first encounter.",
+            "Audio timing · Train at 00:03.400, motion at 00:04.200."
+          ],
+          "checks": {
+            "routes": "6 of 6 arrivals",
+            "frames": "Warning at 4.2 s before encounter at 5 s, audio muted",
+            "input": "Both muted input paths passed"
+          },
+          "next": "Check the available evidence against the chosen R1 rule. Leave pacing open for the director."
+        }
+      ]
+    },
+    {
+      "id": "R1",
+      "title": "First footsteps",
+      "review": true,
+      "parts": [],
+      "needs": [
+        "P02"
+      ],
+      "task": "Decide whether Car 5583 can start. Pacing remains a playtest question.",
+      "verify": "Check both routes and the muted cue on the current P02 revision. Preserve the missing recording in the report.",
+      "rule": "Six arrivals and evidence of the muted warning release Car 5583. Pacing stays open.",
+      "when": {
+        "R1pass": "Proceed when the checks pass. Save pacing for my playtest."
+      },
+      "proof": [
+        "routes",
+        "clip"
+      ],
+      "fallback": {
+        "when": {
+          "Capture": "Accept timestamped frames and a passing input test."
+        },
+        "proof": [
+          "routes",
+          "frames",
+          "input"
+        ]
+      }
+    },
+    {
+      "id": "P03",
+      "title": "Car 5583",
+      "review": false,
+      "needs": [
+        "R1"
+      ],
+      "parts": [
+        "Train escape"
+      ],
+      "task": "Carry the platform loadout onto the train and reach Harrison.",
+      "verify": "Check the loadout and the low-supply escape with sound off.",
+      "sample": [
+        {
+          "result": "Each survivor kept their supplies and reached Harrison with sound off.",
+          "evidence": [
+            "Three low-supply escapes · 3 of 3 arrivals."
+          ],
+          "next": "Keep the escape report for Harrison and check whether the circuit evidence is ready."
+        }
+      ]
+    },
+    {
+      "id": "P04",
+      "title": "One live circuit",
+      "review": false,
+      "needs": [
+        "P02"
+      ],
+      "parts": [
+        "Circuit choice"
+      ],
+      "task": "Choose between powering the phones and a maintenance shortcut.",
+      "verify": "Check the cost of both choices and repeat after restoring a save.",
+      "sample": [
+        {
+          "result": "Both choices preserved their costs on reload.",
+          "evidence": [
+            "Phones and shortcut · 2 of 2 restored outcomes."
+          ],
+          "next": "Keep the circuit results for Harrison. Open that review when Car 5583 also has proof."
+        }
+      ]
+    },
+    {
+      "id": "R2",
+      "title": "The Harrison choice",
+      "review": true,
+      "parts": [],
+      "needs": [
+        "P03",
+        "P04"
+      ],
+      "task": "Which consequence should follow you to Wabash? How did the pace feel on the platform?",
+      "verify": "Compare the cost of the phone and shortcut choices. Record the director’s verdict separately."
+    }
+  ]
+}

@@ -19,3 +19,16 @@ never read as that folder's project guidance. `./install.sh codex --primitive co
   for its outline or one definition), and never dump a whole source file with
   `Get-Content -Raw` or `cat`. A whole-file dump stays in context for the rest of the
   session.
+- **When to stop retrying** Unless the user explicitly says otherwise, you may
+  stop and report failure after about three meaningful attempts. Stop sooner
+  if you are confident that only the user can unblock the task. Briefly explain
+  what you tried, what failed, and what you need from the user, if anything.
+- **Obsolete scheduled work** Unless the user explicitly says otherwise, if a
+  scheduled task is no longer relevant or its instructions no longer apply,
+  you may leave a note explaining what changed and cancel only the affected
+  remaining work. A temporary failure alone is no reason to cancel future runs.
+- **Prefer defensive coding and troubleshooting** Unless the user asks for a
+  more aggressive approach, check assumptions and favor small, reversible
+  changes that preserve existing behavior outside the requested scope.
+  Verify the result before widening the change. Let evidence guide retries
+  and avoid riskier fixes solely because a previous attempt failed.

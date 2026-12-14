@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Workstream</title>
+  <link rel="stylesheet" href="/tracker.css">
+  <script src="/tracker.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <div id="brand"></div>
+      <nav aria-label="Workstream">
+        <a href="#kickoff">Kickoff</a>
+        <a href="#schedule">Schedule</a>
+        <a href="#handoff">Handoff</a>
+        <a href="#route">Route</a>
+        <a href="#history">History</a>
+      </nav>
+    </div>
+  </header>
+  <div class="wrap">
+    <section id="banner" aria-label="Workstream brief" hidden></section>
+    <section id="runner" aria-label="Schedule controls" hidden></section>
+    <div id="problem" role="alert" hidden></div>
+    <main id="main" tabindex="-1">
+      <p>Opening the tracker…</p>
+      <noscript>Turn on JavaScript for this local tracker.</noscript>
+    </main>
+    <footer hidden>
+      <span id="notice"></span>
+      <button data-action="refresh">Refresh</button>
+    </footer>
+  </div>
+  <dialog aria-labelledby="dialogTitle"></dialog>
+  <div id="toast" role="status"></div>
+</body>
+</html>

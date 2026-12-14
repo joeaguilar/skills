@@ -35,6 +35,9 @@ set -uo pipefail
 #   10. task-for-review — the skill's scripts and templates are the same bytes in both
 #                     trees, and (full mode only) claude/scripts/test-task-for-review.sh
 #                     passes.
+#   11. workstream  — the skill's Python engine and tracker page are the same bytes in
+#                     both trees, and (full mode only) claude/scripts/test-workstream.py
+#                     passes.
 #
 # --frontmatter-only: run only the frontmatter checks (3 + the payload lint of
 # 3b), skipping parity/staleness/deep checks. This is the pre-commit gate mode:
@@ -356,6 +359,35 @@ else
     else
       printf '%s\n' "$tfr_out" | sed 's/^/  /'
       echo "  ERROR: task-for-review self-test failed"; errors=$((errors+1))
+    fi
+  fi
+fi
+
+echo
+echo "== 11. workstream engine (same bytes in both trees, self-test) =="
+# The workstream engine and tracker page are shared, not ported. Change them in the
+# claude tree, run the self-test, then copy them over. Runs in every mode, like §10.
+WS_CLAUDE="$CLAUDE_SKILLS/workstream"
+WS_CODEX="$CODEX_SKILLS/workstream"
+if [ ! -d "$WS_CLAUDE/scripts" ]; then
+  echo "  ERROR: claude/skills/workstream/scripts is missing"; errors=$((errors+1))
+else
+  ws_errs=0
+  while IFS= read -r f; do
+    rel="${f#$WS_CLAUDE/}"
+    if [ ! -f "$WS_CODEX/$rel" ]; then
+      echo "  ERROR: codex/skills/workstream/$rel is missing -> copy it from the claude tree"; errors=$((errors+1)); ws_errs=$((ws_errs+1))
+    elif ! cmp -s <(tr -d '\r' < "$f") <(tr -d '\r' < "$WS_CODEX/$rel"); then
+      echo "  ERROR: workstream/$rel differs between the trees -> copy the claude file over the codex one"; errors=$((errors+1)); ws_errs=$((ws_errs+1))
+    fi
+  done < <(find "$WS_CLAUDE/scripts" "$WS_CLAUDE/assets" -type f -not -path '*/__pycache__/*' | sort)
+  [ "$ws_errs" -eq 0 ] && echo "  OK: both trees ship the same workstream engine and tracker page"
+  if [ "$FRONTMATTER_ONLY" -eq 0 ] && [ -f "$REPO_DIR/claude/scripts/test-workstream.py" ]; then
+    if ws_out="$(python -B "$REPO_DIR/claude/scripts/test-workstream.py" 2>&1)"; then
+      echo "  OK: $(printf '%s\n' "$ws_out" | tail -1)"
+    else
+      printf '%s\n' "$ws_out" | sed 's/^/  /'
+      echo "  ERROR: workstream self-test failed"; errors=$((errors+1))
     fi
   fi
 fi

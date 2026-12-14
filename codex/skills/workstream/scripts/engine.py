@@ -7,7 +7,7 @@ from pathlib import Path
 import sqlite3
 import time
 
-from route import (REQUESTS, evaluate, event, forecast, instant, minute, present,
+from route import (REQUESTS, UNSCHEDULED, evaluate, event, forecast, instant, minute, present,
                    refresh, require, section, validate, validate_start)
 from worker import affected, claim, finish, resolve, sample_result
 
@@ -66,9 +66,9 @@ def prepare(st, data, now):
     answers, schedule = data["answers"], data.get("schedule", st["schedule"])
     validate_start(st, answers, schedule)
     if not st["dry"]:
-        require(schedule["mode"] == "once" or present(data.get("automation")),
-                "Verify the Desktop heartbeat before activation")
-        st["automation"] = data.get("automation") if schedule["mode"] != "once" else None
+        require(schedule["mode"] in UNSCHEDULED or present(data.get("automation")),
+                "Verify the scheduled task before activation")
+        st["automation"] = data.get("automation") if schedule["mode"] not in UNSCHEDULED else None
     st.update(answers=answers, schedule=schedule, phase="ready", reason="")
     if st["dry"]:
         st.update(clock=schedule["start"], elapsed=minute(schedule["start"]), due=minute(schedule["start"]))
@@ -78,6 +78,7 @@ def prepare(st, data, now):
     event(st, "Kickoff confirmed", " · ".join(f"{k} — {v}" for k,v in answers.items()) or "No open questions")
     event(st, "Schedule preview" if st["dry"] else "Start confirmed",
           f'{schedule["start"]} {schedule["zone"]} · '+("Run once" if schedule["mode"]=="once"
+            else "Back to back in one session" if schedule["mode"]=="session"
             else f'Every {schedule["minutes"]} min')+" · "+" → ".join(st["forecast"]["best"]))
     evaluate(st, now)
 

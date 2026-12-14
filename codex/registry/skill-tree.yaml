@@ -557,6 +557,8 @@ skills:
   workstream:
     path: skills/workstream
     platforms:
+      claude:
+        path: skills/workstream
       codex:
         path: skills/workstream
     group: execution
@@ -564,7 +566,7 @@ skills:
     icon: WKS
     theme: water
     title: Workstream
-    summary: Settle decisions up front and run one section per Desktop check with a shared tracker.
+    summary: Settle decisions up front, then run one verified part at a time against a shared tracker.
     provides:
     - scheduled-delivery
     requires: []

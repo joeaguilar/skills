@@ -37,7 +37,8 @@ function scheduleText(s) {
   if (s.mode==='once') return 'Run once';
   if (s.mode==='scheduled') return 'Every '+Number(s.minutes)+' min until accepted or stopped';
   const stops=[s.until && s.until,s.cutoff && time(s.cutoff),s.limit && plural(s.limit,'run')].filter(Boolean);
-  return 'Every '+Number(s.minutes)+' min'+(stops.length?' until '+stops.map(escapeText).join(' or '):' until accepted or stopped');
+  const pace=s.mode==='session'?'Back to back in one session':'Every '+Number(s.minutes)+' min';
+  return pace+(stops.length?' until '+stops.map(escapeText).join(' or '):s.mode==='session'?' until the route clears or holds':' until accepted or stopped');
 }
 
 function showHeader() {
@@ -63,12 +64,12 @@ function showHeader() {
   if (dry && ['ready','waiting','running','pausing'].includes(phase))
     controls+=button('tick',active?'Finish run'+icon('check'):(runs?'Next check':'Start run')+icon('right'),'btn primary');
   if (dry && (phase==='ended'||phase==='paused')) controls+=button('reset',icon('refresh')+'New trial','btn');
-  if (!dry && phase==='draft') controls+='<small>Start in Codex chat</small>';
+  if (!dry && phase==='draft') controls+='<small>Start in chat</small>';
   $('#runner').hidden=false;
   $('#runner').innerHTML='<div class="stamp"><b class="flag wait">'+icon('clock')+(dry?'Dry run':'Workstream')+
     '</b><small>'+time(clock)+' · '+plural(runs,'run')+'</small></div><div class="status" role="status"><strong>'+status+
     '</strong><small>'+scheduleText(schedule)+'</small></div><div class="actions">'+controls+'</div>';
-  $('#notice').textContent=dry?'Dry run · Sample evidence only. No live scheduling or project edits.':'Saved locally · Manage the Desktop schedule in chat.';
+  $('#notice').textContent=dry?'Dry run · Sample evidence only. No live scheduling or project edits.':'Saved locally · Manage the schedule in chat.';
   $('footer').hidden=false;
   $('footer button').innerHTML=icon('refresh')+'Refresh';
 }
@@ -111,7 +112,7 @@ function select(name,options,current) {
 }
 function scheduleFields() {
   const s=draft.schedule;
-  const modes=[['until','Scheduled with an end condition'],['scheduled','Scheduled'],['once','Run once']];
+  const modes=[['until','Scheduled with an end condition'],['scheduled','Scheduled'],['once','Run once'],['session','Back to back in one session']];
   const sections=state.plan.sections.map(item=>[item.id,item.id+' · '+item.title]);
   return '<h3>Schedule</h3><label>How to start'+select('mode',modes,s.mode)+'</label>'+
     '<div class="choices"><label>Start time<input type="time" name="start" required value="'+escapeText(s.start)+'"></label>'+
@@ -153,7 +154,7 @@ function scheduleView() {
     link('handoff/'+(i+1),'<time>'+time(at)+'</time><div><b>'+runLabel(h)+'</b><small>Run '+(i+1)+' · Open handoff</small></div>'+icon('right'),'schedule-link')).join('');
   return layout('Workstream route',routeRail(),
     '<h2>Schedule</h2><p class="lead">'+scheduleText(schedule)+' · '+escapeText(schedule.zone)+'</p>'+
-    rows([['Starts',time(schedule.start)],['End condition',schedule.mode==='until'&&schedule.until?sectionLink(schedule.until):''],
+    rows([['Starts',time(schedule.start)],['End condition',['until','session'].includes(schedule.mode)&&schedule.until?sectionLink(schedule.until):''],
       ['Available starts',forecast.slots==null?'':escapeText(forecast.slots)],
       ['Forecast',path?'<div class="sequence">'+path+'</div>':'No eligible work'],
       ['Review holds',holds.join(', ')]])+
@@ -246,15 +247,15 @@ function updateDraft(form) {
     const input=form.elements[field];
     s[field]=['minutes','limit'].includes(field)?Number(input.value):input.value;
     if (['minutes','until','cutoff','limit'].includes(field))
-      input.parentElement.hidden=field==='minutes'?s.mode==='once':s.mode!=='until';
+      input.parentElement.hidden=field==='minutes'?['once','session'].includes(s.mode):!['until','session'].includes(s.mode);
   }
   $('#validation').textContent='';
 }
 function startTrial(form) {
   updateDraft(form);
   const schedule={...draft.schedule};
-  if (schedule.mode!=='until') Object.assign(schedule,{until:'',cutoff:'',limit:0});
-  else if (!schedule.until && !schedule.cutoff && !schedule.limit) {
+  if (!['until','session'].includes(schedule.mode)) Object.assign(schedule,{until:'',cutoff:'',limit:0});
+  else if (schedule.mode==='until' && !schedule.until && !schedule.cutoff && !schedule.limit) {
     $('#validation').textContent='Choose a section, a cutoff time or a run limit.';
     return;
   } else if (schedule.cutoff && schedule.cutoff<=schedule.start) {
@@ -324,7 +325,7 @@ function promptAction(action) {
   if (action==='approve') body+='<p>Record your sign-off on this revision. Dependent sections can proceed on the next eligible check.</p>';
   if (action==='reset') body+='<p>Review your kickoff choices and adjust the schedule. The current trial will be replaced. Live work stays untouched.</p>';
   if (action==='stop') body+='<p>Stop future pickups. Completed work and history remain saved.'+
-    (state.dry?'':' Confirm the Desktop schedule status in chat.')+'</p>';
+    (state.dry?'':' Confirm the schedule status in chat.')+'</p>';
   if (request) {
     const affected=new Set([s.id]);
     for (const other of state.plan.sections) if (other.needs.some(id=>affected.has(id))) affected.add(other.id);

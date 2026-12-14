@@ -4,6 +4,9 @@ import re
 
 PASSED = {"Verified", "Approved", "Condition met"}
 REQUESTS = {"Blocked", "Change requested", "Undo requested"}
+# Modes that honor a stop target, run limit and cutoff. A session runs back to back with no scheduler.
+BOUNDED = ("until", "session")
+UNSCHEDULED = ("once", "session")
 
 
 def require(ok, message):
@@ -75,16 +78,18 @@ def validate_start(st, answers, schedule):
     require(isinstance(answers, dict) and len(answers) == len(plan["questions"]) and
             all(answers.get(q["id"]) in q["options"] for q in plan["questions"]),
             "Confirm all kickoff choices before starting")
-    require(schedule["mode"] in ("until", "once", "scheduled"), "Unknown mode")
+    require(schedule["mode"] in ("until", "once", "scheduled", "session"), "Unknown mode")
     period, limit = schedule["minutes"], schedule["limit"]
     require(type(period) is int and 1 <= period <= 1440 and type(limit) is int and limit >= 0,
             "Check cadence and run limit")
     start = minute(schedule["start"])
     require(present(schedule["zone"]), "Specify a time zone")
-    if schedule["mode"] == "until":
+    if schedule["mode"] in BOUNDED:
         target = schedule["until"]
         require(target == "" or target in st["items"], "Unknown stop target")
-        require(target or limit or schedule["cutoff"], "Choose a stopping condition")
+        # A session also ends when the route clears or holds, so it needs no explicit stop.
+        require(schedule["mode"] == "session" or target or limit or schedule["cutoff"],
+                "Choose a stopping condition")
         if schedule["cutoff"]:
             stop = minute(schedule["cutoff"])
             if st["dry"]:
@@ -92,7 +97,7 @@ def validate_start(st, answers, schedule):
     if not st["dry"]:
         anchor = instant(schedule["startAt"])
         require(schedule["startAt"][11:16] == schedule["start"], "Start times disagree")
-        if schedule["mode"] == "until" and schedule["cutoff"]:
+        if schedule["mode"] in BOUNDED and schedule["cutoff"]:
             require(instant(schedule["cutoffAt"]) > anchor and
                     schedule["cutoffAt"][11:16] == schedule["cutoff"], "Check cutoff timestamp")
 
@@ -111,7 +116,7 @@ def rules(st, s):
 def forecast(st):
     """Optimistic first pass, in the order the real worker will choose."""
     c = st["schedule"]
-    bounded = c["mode"] == "until"
+    bounded = c["mode"] in BOUNDED
     target = c["until"] if bounded else ""
     best, holds, done = [], [], set()
     for s in st["plan"]["sections"]:
@@ -132,7 +137,8 @@ def forecast(st):
         if key == target:
             break
     slots = None
-    if bounded and c["cutoff"]:
+    # A session's pace is the worker's, so only a cadence turns a cutoff into a count of starts.
+    if c["mode"] == "until" and c["cutoff"]:
         span = (minute(c["cutoff"]) - minute(c["start"])) if st["dry"] else (
             instant(c["cutoffAt"]) - instant(c["startAt"])) / 60
         slots = int(-(-span // c["minutes"]))
@@ -190,7 +196,7 @@ def stopping(st, now):
         return "Stopped by owner"
     if c["mode"] == "once" and st["runs"]:
         return "One verified run finished"
-    if c["mode"] == "until":
+    if c["mode"] in BOUNDED:
         target = c["until"]
         if target and items[target]["status"] in PASSED | {"Needs you"} and not items[target]["blocked"]:
             title = section(st, target)["title"]

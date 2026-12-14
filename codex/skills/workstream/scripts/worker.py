@@ -1,8 +1,8 @@
-"""One pickup. Worker code never runs git, launches a process or calls Desktop."""
+"""One pickup. Worker code never runs git, launches a process or calls a scheduler."""
 from pathlib import Path
 import secrets
 
-from route import (REQUESTS, display, evaluate, event, instant, minute, present,
+from route import (BOUNDED, REQUESTS, display, evaluate, event, instant, minute, present,
                    require, rules, section, strings)
 
 
@@ -49,7 +49,7 @@ def claim(st, now, manual=False):
         if st["phase"] == "paused":
             return
         st["elapsed"] = st["due"]
-        if c["mode"] == "until" and c["cutoff"]:
+        if c["mode"] in BOUNDED and c["cutoff"]:
             st["elapsed"] = min(st["elapsed"], minute(c["cutoff"]))
         st["clock"] = display(st["elapsed"])
     evaluate(st, now)
@@ -57,7 +57,9 @@ def claim(st, now, manual=False):
         return
     if not st["dry"]:
         start = instant(c["startAt"])
-        if now < start or (not manual and now < st["due"]):
+        # A session has no cadence: the next part starts as soon as the last one is recorded.
+        paced = c["mode"] != "session"
+        if now < start or (paced and not manual and now < st["due"]):
             return
         require(Path(st["plan"]["workspace"]).samefile(Path.cwd()), "Open the recorded checkout before pickup")
         interval = 60 * c["minutes"]

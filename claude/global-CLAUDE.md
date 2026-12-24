@@ -45,3 +45,9 @@
   PowerShell calls fail about three times as often as Bash ones.
 - **Close with actions:** end substantive replies with open questions and pending
   decisions as their own short list, separate from the analysis.
+- **Game dev preflight:** before a long session in a game project (Godot, Unity,
+  Unreal) whose subagents will wait more than 5 minutes at a time on engine runs,
+  builds or gates, look for `subagentPromptCacheTtl` in that project's
+  `.claude/settings.json` and `.claude/settings.local.json`. If neither has it,
+  suggest `"1h"` in `settings.local.json` before launching, and let me decide. Keep it
+  per project: where agents don't wait that long, it costs more than it saves.

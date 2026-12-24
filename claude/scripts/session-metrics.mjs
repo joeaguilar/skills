@@ -50,15 +50,18 @@ import { fileURLToPath } from 'node:url';
 
 // $/MTok: input, output, cache read. Writes are 1.25x input (5m TTL) and 2x (1h TTL).
 // Source: the claude-api skill's model table (cached 2026-10-06); checked against a
-// cost Claude Code reported itself. Update when prices change.
+// cost Claude Code reported itself. The 5.6 rows are from the platform.claude.com pricing
+// page (2026-12-24). Update when prices change.
 const PRICES = {
   'claude-fable-5-2': { in: 8, out: 40, read: 0.2 },
   'claude-fable-5-1': { in: 10, out: 50, read: 0.25 },
   'claude-fable-5': { in: 10, out: 50, read: 1.0 },
+  'claude-opus-5-6': { in: 4, out: 20, read: 0.2 },
   'claude-opus-5-5': { in: 4, out: 20, read: 0.2 },
   'claude-opus-5': { in: 5, out: 25, read: 0.5 },
   'claude-opus-4-8': { in: 5, out: 25, read: 0.5 },
   'claude-opus-4-7': { in: 5, out: 25, read: 0.5 },
+  'claude-sonnet-5-6': { in: 2, out: 10, read: 0.1 },
   'claude-sonnet-5-5': { in: 2, out: 10, read: 0.1 },
   'claude-sonnet-5': { in: 2, out: 10, read: 0.2 },
   'claude-sonnet-4-6': { in: 3, out: 15, read: 0.3 },

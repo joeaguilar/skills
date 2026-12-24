@@ -198,7 +198,9 @@ function checkSeq(rows, how) {
 const priceCases = [
   ['claude-fable-5-2', 0.2],
   ['claude-fable-5-1', 0.25],
+  ['claude-opus-5-6', 0.2],
   ['claude-opus-5-5', 0.2],
+  ['claude-sonnet-5-6', 0.1],
   ['claude-sonnet-5-5', 0.1],
 ];
 const priceRoot = path.join(tmp, 'prices', 'demo');

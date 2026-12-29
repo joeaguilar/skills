@@ -393,5 +393,17 @@ else
 fi
 
 echo
+echo "== 12. done-gate self-test =="
+# The Stop hook that reads done-when.md. Claude-only, so there is no second copy to compare.
+if [ "$FRONTMATTER_ONLY" -eq 0 ]; then
+  if dg_out="$(node "$REPO_DIR/claude/scripts/test-done-gate.mjs" 2>&1)"; then
+    echo "  OK: $(printf '%s\n' "$dg_out" | tail -1)"
+  else
+    printf '%s\n' "$dg_out" | grep -v '^ok ' | sed 's/^/  /'
+    echo "  ERROR: done-gate self-test failed"; errors=$((errors+1))
+  fi
+fi
+
+echo
 echo "== Summary: $errors error(s), $warns staleness warning(s) =="
 [ "$errors" -eq 0 ] && { [ "$STRICT_STALENESS" -eq 0 ] || [ "$warns" -eq 0 ]; }

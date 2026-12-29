@@ -45,6 +45,10 @@
   PowerShell calls fail about three times as often as Bash ones.
 - **Close with actions:** end substantive replies with open questions and pending
   decisions as their own short list, separate from the analysis.
+- **Unwanted files go to delete-me:** never delete files yourself. When something you
+  generated, or something I said can go, should be deleted, move it (never overwrite)
+  to `delete-me/<project>/` in the parent directory of the project, and tell me it is
+  there. I empty that folder.
 - **Game dev preflight:** before a long session in a game project (Godot, Unity,
   Unreal) whose subagents will wait more than 5 minutes at a time on engine runs,
   builds or gates, look for `subagentPromptCacheTtl` in that project's

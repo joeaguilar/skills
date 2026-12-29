@@ -23,6 +23,7 @@ claude	skills	proof-campaign
 claude	skills	rolling-campaign
 claude	skills	story-style
 codex	skills	changelog
+codex	skills	claude-sabotage-check
 codex	skills	code-audit
 codex	skills	code-roast
 codex	skills	git-identity-check

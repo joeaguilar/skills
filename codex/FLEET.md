@@ -1,6 +1,6 @@
 # Lean Codex fleet
 
-The 38 active primitives include 32 local skills, five bundled system copies,
+The 39 active primitives include 33 local skills, five bundled system copies,
 one audit command and no standalone role agents. The registry is
 the source of truth for counts. Claude payloads and workflows are unchanged.
 

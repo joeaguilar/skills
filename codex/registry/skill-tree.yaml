@@ -120,6 +120,8 @@ capabilities:
     label: Changelog
   codebase-audit:
     label: Code Audit
+  agent-work-integrity-audit:
+    label: Agent Work Integrity Audit
   system-security-audit:
     label: Security Audit
   react-review:
@@ -700,6 +702,27 @@ skills:
     position:
       x: 16
       y: 130
+  claude-sabotage-check:
+    path: skills/claude-sabotage-check
+    platforms:
+      codex:
+        path: skills/claude-sabotage-check
+    group: protocols
+    tier: 1
+    icon: CSC
+    theme: wind
+    title: Claude Sabotage Check
+    summary: Audit Claude's changes and claims for evidence of undermined work.
+    provides:
+    - agent-work-integrity-audit
+    requires: []
+    recommends:
+    - code-graph
+    - gate-runner
+    unlocked_by: []
+    position:
+      x: 16
+      y: 152
   security-audit:
     path: skills/security-audit
     group: protocols

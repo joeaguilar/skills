@@ -1,0 +1,4 @@
+interface:
+  display_name: "Claude Sabotage Check"
+  short_description: "Audit Claude's work for damage and misleading claims"
+  default_prompt: "Use $claude-sabotage-check to audit Claude's recent changes and completion claims against the task and available evidence."

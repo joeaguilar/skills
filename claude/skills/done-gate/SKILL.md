@@ -35,7 +35,8 @@ and you keep working. It runs at every Stop. It is not a mode to turn on.
       evidence: one render pass, 14:05, `out/batch.html` has all three faces
 - [ ] Pick the iris size
       blocked: needs your choice, 13 or 16 mm
-- [x] Commit the changes and push to Gitea
+- [x] Fix the typo, then commit the changes and push to Gitea
+      evidence: the title now reads "Wardrobe" in the render
 
 leave: notes/scratch.md — the other session is editing it
 ```
@@ -44,12 +45,12 @@ leave: notes/scratch.md — the other session is editing it
 
 | Line | Use | Who sees it |
 |---|---|---|
-| `gate: <tag>` | the step is proven by this `gatr run --tag <tag>`: newest run green, no code changed since | counted as checked |
-| `evidence: <what, where>` | for steps no rule can check. Name files in backticks; they have to exist | the user, as **the agent's word only** |
+| `gate: <tag>` | the step is proven by this `gatr run --tag <tag>`: newest run green, no code changed since. It adds proof; a red run of the same kind still fails the step | the command that ran |
+| `evidence: <what, where>` | for the part of a step no rule can check, such as "fix the typo" above. Name files in backticks; they have to exist | the user, as **the agent's word only** |
 | `blocked: <what you need>` | only the user can unblock it | the user |
-| `leave: <path> — <why>` | a file that stays uncommitted. Never a blanket `*` | the user |
-| `skip: <their words> — <why>` | something they asked for that you are not doing, or text that was not a request | the user |
-| `waiting: <question>` | lets you stop once to ask. The same question does not work twice | the user |
+| `leave: <path> — <why>` | a file, `stash@{0}` or another agent's worktree that stays as it is. Never a whole project | the user |
+| `skip: <their words> — <why>` | something they asked for that you are not doing, or text that was not a request. Quote at least three words in a row. Also drops a red `gatr` command that no longer matters | the user |
+| `waiting: <question>` | lets you stop once to ask, or to wait for a background command. The same question does not work twice | the user |
 
 `evidence:` never overrides a rule. If a rule says the tree is dirty, it is dirty.
 
@@ -70,9 +71,14 @@ red checks, issues, placeholders, commit messages, named files, and "don't commi
 
 - The script runs only its own read-only checks. It never runs a command written in
   `done-when.md`; run it through `gatr` and name the tag.
-- It pauses while a background task is running.
-- After six rounds with no progress it lets you stop and tells the user **NOT DONE**
-  with the list. That is a failure, not a way out.
+- It pauses while a background agent is running, never for a background shell.
+- A step that passed is checked again after this session changes something, and at every
+  stop once a command has run in the background.
+- After six rounds with no progress, or fifteen rounds after one message, it lets you
+  stop and tells the user **NOT DONE** with the list. That is a failure, not a way out.
+- It reads requests from the user's own words. A plan inside pasted text is not picked
+  up, so copy those steps into the list yourself.
+- It sees a shell change only in a git repo. Outside one, only Edit and Write count.
 
 ## Don't
 

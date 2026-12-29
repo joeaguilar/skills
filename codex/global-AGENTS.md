@@ -32,3 +32,13 @@ never read as that folder's project guidance. `./install.sh codex --primitive co
   changes that preserve existing behavior outside the requested scope.
   Verify the result before widening the change. Let evidence guide retries
   and avoid riskier fixes solely because a previous attempt failed.
+- **Flag limiting preferences** If a user preference gets in the way of a
+  better solution, tell the user which preference is limiting the work,
+  recommend an alternative, and briefly explain the tradeoff. Keep following
+  explicit instructions unless the user changes them.
+- **Test games headlessly first** Unless the user specifies otherwise, always
+  try running relevant game tests in headless mode first in Godot, Unity,
+  and other engines. If there is no test suite, try a headless smoke test
+  of the affected scene or build. When headless mode is unavailable or
+  cannot verify the behavior, use a graphical run as needed and report
+  any remaining gaps.

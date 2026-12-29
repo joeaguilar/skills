@@ -307,7 +307,7 @@ function ignoredWork(ctx, root) {
   const files = [], unsure = [], end = Date.now() + 12000; let n = 0, stop = 0;
   const visit = (rel) => {
     const abs = path.join(root, rel); let st; try { st = fs.lstatSync(abs); } catch { return true; }
-    if (st.isSymbolicLink() || left(ctx, root, slash(rel))) return true;
+    if (st.isSymbolicLink() || /(^|\/)skills\/synced(\/|$)/.test(slash(rel)) || left(ctx, root, slash(rel))) return true;
     if (!st.isDirectory()) { if (Math.max(st.mtimeMs, st.ctimeMs, st.birthtimeMs) >= since && !NOISE_FILE.test(path.basename(rel))) files.push(slash(rel)); return true; }
     if (NOISE_DIR.test(path.basename(rel))) return true;
     let es; try { es = fs.readdirSync(abs); } catch { return true; }
@@ -403,21 +403,33 @@ function checkPush(ctx, text) {
 }
 
 const word = (w) => new RegExp(`(^|[^a-z])(${w})([^a-z]|$)`, "i");
-const TESTY = word("tests?|specs?|pytest|vitest|jest|mocha|playwright|cypress|nextest|ctest|unittest|rspec|phpunit|gut");
+const TESTY = word("(?:self)?tests?|specs?|pytest|vitest|jest|mocha|playwright|cypress|nextest|ctest|unittest|rspec|phpunit|gut");
 const NOT_TESTS = /^(ruff|mypy|pyright|prettier|eslint|biome|black|isort|flake8|pylint|stylelint|shellcheck|tsc|clippy|git|ls|cat|grep|rg|cp|mv|mkdir|echo|vite|webpack|esbuild)$/;
-function runsTests(cmd) {
+const WRAPPER = /^(npx|bunx|uvx|uv|poetry|pipenv|run|exec|timeout|time|env|nice|xvfb-run|\d+)$/;
+const nameOf = (w) => (w || "").replace(/^.*[/\\]/, "").replace(/\.(exe|cmd|bat)$/i, "").toLowerCase();
+function runsTests(cmd, depth = 0) {
   if (/\s-runTests\b/i.test(cmd)) return true;
-  return cmd.replace(/^(bash|sh)\s+-l?c\s+/, "").replace(/["']/g, "").split(/&&|\|\||[;|]/).some((part) => {
-    let w = part.trim().split(/\s+/).filter((x) => x && !/^\w+=/.test(x));
-    if (/^python[\d.]*$|^py$/.test(w[0]) && w[1] === "-m") w = w.slice(2);
-    w = w.filter((x) => !x.startsWith("-"));
-    while (/^(npx|bunx|uvx|uv|poetry|pipenv|run|exec|timeout|time|env|xvfb-run|\d+)$/.test(w[0])) w = w.slice(1);
+  // split on && || ; | outside quotes, then into words with their quotes taken off
+  const parts = (cmd.match(/(?:"[^"]*"|'[^']*'|&(?!&)|[^&|;"'])+/g) || []).map((p) => (p.match(/(?:"[^"]*"|'[^']*'|[^\s"'])+/g) || []).map((x) => x.replace(/^(["'])(.*)\1$/, "$2")));
+  return parts.some((all) => {
+    let w = all.filter((x) => !/^\w+=/.test(x));
+    while (w.length && (WRAPPER.test(nameOf(w[0])) || w[0].startsWith("-"))) w = w.slice(1);
     if (!w.length) return false;
-    const tool = w[0].replace(/^.*[/\\]/, "").replace(/\.(exe|cmd)$/i, "").toLowerCase();
+    const tool = nameOf(w[0]), c = w.findIndex((x) => /^(\/c|-l?c)$/i.test(x));
+    if (/^(cmd|bash|sh|pwsh|powershell)$/.test(tool) && c > 0) return depth < 3 && runsTests(w.slice(c + 1).join(" "), depth + 1);
+    if (/^(python[\d.]*|py)$/.test(tool) && w.includes("-m")) return runsTests(w.slice(w.indexOf("-m") + 1).join(" "), 3);
+    const cut = w.indexOf("--"), own = cut < 0 ? w : w.slice(0, cut), plain = own.slice(1).filter((x) => !x.startsWith("-"));
     if (NOT_TESTS.test(tool)) return false;
-    if (/^(node|deno|bun|python[\d.]*|py|bash|sh|ruby|php|perl|pwsh|powershell)$/.test(tool)) return TESTY.test(w[1] || "");
-    if (/^(npm|pnpm|yarn|make|just|task|mvn|gradle|gradlew)$/.test(tool)) return !/^(install|add|i|ci|update)$/.test(w[1] || "") && w.slice(1).some((x) => TESTY.test(x) || /^(check|verify|ci)$/.test(x));
-    return w.slice(0, 2).some((x) => TESTY.test(x));
+    if (/^godot/.test(tool)) return plain.some((x) => TESTY.test(x));
+    if (/^(node|deno|bun|python[\d.]*|py|bash|sh|ruby|php|perl|pwsh|powershell)$/.test(tool)) {
+      if (own.includes("--test")) return true;
+      const at = Math.max(0, plain.findIndex((x) => /\.(m?js|cjs|ts|py|sh|rb|ps1|php|pl)$/i.test(x))), script = plain[at] || "";
+      if (TESTY.test(script)) return true;
+      if (/(^|[^a-z])(gate|check|verify|ci)([^a-z]|$)/i.test(nameOf(script)) && plain.slice(at + 1).some((x) => TESTY.test(x))) return true;
+      return cut > 0 && depth < 3 && runsTests(w.slice(cut + 1).join(" "), depth + 1);
+    }
+    if (/^(npm|pnpm|yarn|make|just|task|mvn|gradle|gradlew)$/.test(tool)) return !/^(install|add|i|ci|update)$/.test(plain[0] || "") && plain.some((x) => TESTY.test(x) || /^(check|verify|ci)$/.test(x));
+    return [tool, plain[0] || ""].some((x) => TESTY.test(x));
   });
 }
 const KINDS = {

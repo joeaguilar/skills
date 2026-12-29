@@ -209,6 +209,13 @@ for (const c of ["npm run test:unit", "node claude/scripts/test-done-gate.mjs", 
 test("T4 ./... is wider, not narrower", () => { const w = started(); w.gatr("unit", "go test ./...", 1); wait(1100); w.gatr("unit", "go test", 0); w.list("- [x] All tests pass\n"); blocks(w.stop(), /last exited 1/); });
 test("T6 git --version only reads", () => { const w = started(); w.sh("git --version"); passes(w.stop()); });
 
+// ---- found by running it on real sessions and a real gatr history ----
+for (const c of ["'C:\\Program Files\\Git\\usr\\bin\\timeout.exe' 900 node --test web/tests/map.test.mjs", "cmd /c 'npx vitest run'", "cmd.exe /d /c 'godot --headless --path . --script res://tests/caves.gd'", "nice -n 19 node --test x.mjs", "bash tools/gate.sh --no-import test_camp", "node tools/serial.mjs -- godot --headless --path . res://tools/test/run_tests.tscn", "python -I -X utf8 -B tests/live.py", "python tools/selftest.py"])
+  test("U1 a test run: " + c, () => { const w = started(); w.gatr("x", c, 0); w.list("- [x] All tests pass\n"); passes(w.stop(), /1 checked/); });
+for (const c of ["godot --headless --path . --script tools/sheet.gd -- res://test-results/sheet.png 96", "bash tools/export.sh test_assets", "cmd /c 'ruff check tests'"])
+  test("U1 not a test run: " + c, () => { const w = started(); w.gatr("x", c, 0); w.list("- [x] All tests pass\n"); blocks(w.stop(), /no tests run recorded/); });
+test("U2 skills the Claude app syncs by itself are not this session's work", () => { const w = world(); w.write(".gitignore", "claude/skills/synced/\n"); w.commit(); w.begin(); w.edit("a.txt", "b\n"); w.commit(); w.write("claude/skills/synced/x/manifest.json"); w.list("- [x] Commit it\n"); passes(w.stop(), /1 checked/); });
+
 const shard = process.argv[2];
 if (shard === undefined) {
   const outs = await Promise.all([...Array(SHARDS).keys()].map((n) => new Promise((ok) => { let o = ""; const p = spawn("node", [SELF, String(n)]); p.stdout.on("data", (d) => (o += d)); p.stderr.on("data", (d) => (o += d)); p.on("close", (c) => ok([c, o])); })));

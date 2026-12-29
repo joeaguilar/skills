@@ -74,6 +74,7 @@ red checks, issues, placeholders, commit messages, named files, and "don't commi
 - It pauses while a background agent is running, never for a background shell.
 - A step that passed is checked again after this session changes something, and at every
   stop once a command has run in the background.
+  If files changed in some way it cannot place, it does not block, but the user is told.
 - After six rounds with no progress, or fifteen rounds after one message, it lets you
   stop and tells the user **NOT DONE** with the list. That is a failure, not a way out.
 - It reads requests from the user's own words. A plan inside pasted text is not picked

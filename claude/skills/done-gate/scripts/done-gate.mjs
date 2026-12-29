@@ -105,7 +105,7 @@ const fileFor = (s) => path.join(s.root, ".done-gate", s.id.slice(0, 8), "done-w
 const READS = new Set("ls cat head tail grep egrep rg wc uniq cut tr echo printf stat file du df which type command pwd cd test [ [[ date env printenv diff cmp jq true false sleep basename dirname realpath readlink kgr ccq less more nl od xxd tree ps whoami hostname uname set export local read shift return exit break continue : cygpath sha256sum md5sum column paste seq select-object sort-object format-table format-list measure-object select-string out-string write-output write-host test-path resolve-path".split(" "));
 const KEYWORDS = /^(?:(?:do|then|else|if|elif|while|until|time|!|\{|\(|builtin|command(?!\s+-[vV])|xargs(?:\s+-\S+(?:\s+\d+)?)*|timeout\s+\S+|nohup|env|[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S*))\s+)+/;
 function gitWrites(rest) { // the words after `git`
-  const m = rest.match(/^(?:\s+(?:-C\s+(?:"[^"]*"|\S+)|-c\s+\S+|--?[\w-]+(?:=\S+)?))*\s+([\w-]+)(.*)$/s); if (!m) return false;
+  const m = rest.match(/^(?:\s+(?:-C\s+(?:"[^"]*"|\S+)|-c\s+\S+|--?[\w-]+(?:=\S+)?))*\s+([a-z][\w-]*)(.*)$/s); if (!m) return false;
   const [, sub, args] = m, a = args.trim();
   if (/^(status|log|diff|show|rev-parse|rev-list|ls-files|ls-tree|ls-remote|cat-file|fetch|blame|annotate|describe|shortlog|reflog|grep|for-each-ref|name-rev|merge-base|show-ref|show-branch|version|help|var|count-objects|check-ignore|check-attr|whatchanged|diff-tree|diff-index|diff-files|range-diff|cherry|symbolic-ref|hash-object|verify-commit|fsck|config)$/.test(sub)) return false;
   if (sub === "stash") return !/^(list|show)\b/.test(a);
@@ -191,7 +191,7 @@ function scanLine(s, line, main) {
       if (!own) { s.act++; if (!s.edits.includes(p)) s.edits.push(p); }
     }
     if (/^(Bash|PowerShell)$/.test(b.name) && typeof cmd === "string") {
-      if (b.input.run_in_background || /(^|[^&>])&\s*($|\n|disown)|\bnohup\b|\bStart-(Process|Job)\b/.test(cmd)) s.bg = true;
+      if (b.input.run_in_background || /(^|[^&>])&(?![&>\d])|\b(nohup|setsid|disown)\b|\bStart-(Process|Job)\b|(^|[;&|(\n]|\/c)\s*start\s/im.test(cmd.replace(/"[^"]*"|'[^']*'/g, " "))) s.bg = true;
       const kind = shellKind(cmd); if (!kind) continue;
       s.act++; s.wrote = true; if (kind === "git") s.mutated = true;
       for (const r of rootsIn(cmd, typeof j.cwd === "string" ? j.cwd : s.cwd)) if (!s.roots.some((x) => norm(x) === norm(r))) s.roots.push(r);
@@ -207,23 +207,27 @@ function addPrompt(s, text) {
   if (t && s.prompts.at(-1) !== t) s.prompts.push(t);
 }
 // "don't commit" is a no only when it governs the verb itself: not "don't forget to commit".
-const NEG = /(?:\b(?:don'?t|don’t|do not|never|not to|please not|no need to|stop|avoid|without|hold off(?: on)?)\s+(?:(?:you|ever|actually|yet|please|go and|(?:commit|push|run|test)(?:ting|ing)?\s+(?:or|and|nor))\s+){0,2})$/i;
+const NEG = /(?:\b(?:don'?t|don’t|do not|never|not to|please not|no need to|stop|avoid|without|hold off(?: on)?)\s+(?:(?:you|ever|actually|yet|please|go and|have to|need to|(?:commit|push|run|test)(?:ting|ing)?\s+(?:or|and|nor))\s+){0,2})$/i;
+const TWICE = /\b(?:don'?t|don’t|do not|never|can'?t|cannot|shouldn'?t|should not|mustn'?t|must not|no|not)\b[^,;:]*$/i; // "never finish without committing"
 const PAST = /\b(?:didn'?t|didn’t|did not|doesn'?t|does not|did|does|won'?t|wasn'?t|weren'?t|hasn'?t|haven'?t|couldn'?t|whether|if (?:you|we|they|i))\s+(?:\w+\s+){0,2}$/i;
 const CLAUSE = /[,;:—–]|\b(?:but|then|and|so|until|unless|before|after|once)\b/i;
-const NO = /\b(?:don'?t|don’t|do not|never|shouldn'?t|should not|mustn'?t|must not|can'?t|cannot|without|(?<!\b(?:if|why) )not)\b(?!\s+(?:forget|fail|hesitate|neglect|stop|just|only|mind|worry)\b)/i;
-const WANTED = /\b(?:make sure|ensure|get|want|need|needs|should|must|have|until|be|see that)\b[^.?!\n]*$/i;
+const NO = /\b(?:don'?t|don’t|do not|never|shouldn'?t|should not|mustn'?t|must not|can'?t|cannot|without|(?<!\b(?:if|why) )not)\b(?!\s+(?:forget|fail|hesitate|neglect|stop|just|only|mind|worry|(?:have|need|want) to (?:have to )?(?:remind|ask|tell|say|repeat|keep)|make (?:me|us))\b)/i;
+const WANTED = /\b(?:make sure|ensure|expect(?:ing)?|(?:i'?d|would) like|get|want|need|needs|should|must|have|until|be|see that)\b[^.?!\n]*$/i;
 const WHOLE = /^\s*(?:(?:it|this|that|them|anything|any of (?:it|this|that)|(?:the|your|my|these|those|any) (?:changes?|work))\b\s*)?(?:$|[.,;:!?)—–-]|(?:yet|or|nor|and|but|for now|please|either)\b)/i;
 const VERBS = {
-  commit: /\bcomm?it(t?ed|t?ing)?\b(?!\s+(?:history|messages?|hash(?:es)?|log|id|sha|tree|rules?|style|format|[0-9a-f]{7,40})\b)/gi,
+  commit: /\bcomm?it(t?ed|t?ing)?\b(?!\s+(?:history|messages?|hash(?:es)?|log|id|sha|tree|rules?|style|format|[0-9a-f]{7,40})\b)|\b(?:in|into|as)\s+(?:separate|small|individual|two|three|\d+|their own|one-line|logical|atomic|clean)\s+(?:\w+\s+)?commits\b/gi,
   push: /\bpush(ed|ing)?\b(?!\s*(?:back|notifications?|button|through)\b)/gi,
-  tests: /\b(?:re-?run|run|running|pass|execute)\b[^.?!\n]{0,25}\btests?\b|\btests?\b[^.?!\n]{0,20}\b(?:pass(?:es|ing)?|green)\b|(?<=^|[,;]\s*|\band |\bthen |\bplease |\bto )(?:re-?)?test (?:it|this|that|everything|all|the)\b/gi,
+  tests: /\b(?:re-?run|run|running|pass|execute)\b[^.?!\n]{0,25}\btests?\b|\btests?\b[^.?!\n]{0,20}\b(?:pass(?:es|ing)?|green)\b|(?<=^|[,;]\s*|\band |\bthen |\bplease |\bto )(?:re-?)?test (?:it|this|that|everything|all|the)\b|\b(?:re-?run|run|running|execute)\s+(?:the\s+)?(?:pytest|vitest|jest|mocha|playwright|cypress|cargo nextest|ctest|gut)\b/gi,
   "pull request": /\b(?:open|create|make|raise|file|submit|put up)\b[^.?!\n]{0,20}\b(?:PR|pull request)\b/gi,
 };
 export function polarity(kind, t) { // the last word on it in one sentence: "yes", "no" or ""
   let out = "";
   for (const m of t.matchAll(VERBS[kind])) {
     const before = t.slice(0, m.index), after = t.slice(m.index + m[0].length);
-    if (NEG.test(before)) { if (WHOLE.test(after)) out = "no"; continue; }
+    const neg = before.match(NEG);
+    if (neg && /^(without|stop|avoid)/i.test(neg[0]) && TWICE.test(before.slice(0, neg.index))) { out = "yes"; continue; }
+    if (neg) { if (WHOLE.test(after)) out = "no"; continue; }
+    if (/^commit$/i.test(m[0]) && /\b(?:forget|skip|miss)\s+(?:about\s+)?the\s+$/i.test(before)) { out = /\b(?:don'?t|don’t|do not|never)\s+\w+\s+(?:about\s+)?the\s+$/i.test(before) ? "yes" : /\bskip\s+the\s+$/i.test(before) ? "no" : out; continue; }
     const thing = !m[1] && /^(commit|push)$/.test(kind) && /\b(the|a|an|last|this|that|each|every|which|latest|previous|first|new)\s+$/i.exec(before);
     if (thing && !/\b(?:make|do|create|add)\s+(?:a|an|the|one|another|new|a new)\s+$/i.test(before) && !(/^th/i.test(thing[1]) && thing[1].length === 4 && /^\s*,?\s*(?:and|then|the|all|everything|it|them|your)\b/i.test(after))) continue;
     if (m[1] && !WANTED.test(before)) continue; // "I committed it", "pushing through" are not requests
@@ -399,8 +403,25 @@ function checkPush(ctx, text) {
 }
 
 const word = (w) => new RegExp(`(^|[^a-z])(${w})([^a-z]|$)`, "i");
+const TESTY = word("tests?|specs?|pytest|vitest|jest|mocha|playwright|cypress|nextest|ctest|unittest|rspec|phpunit|gut");
+const NOT_TESTS = /^(ruff|mypy|pyright|prettier|eslint|biome|black|isort|flake8|pylint|stylelint|shellcheck|tsc|clippy|git|ls|cat|grep|rg|cp|mv|mkdir|echo|vite|webpack|esbuild)$/;
+function runsTests(cmd) {
+  if (/\s-runTests\b/i.test(cmd)) return true;
+  return cmd.replace(/^(bash|sh)\s+-l?c\s+/, "").replace(/["']/g, "").split(/&&|\|\||[;|]/).some((part) => {
+    let w = part.trim().split(/\s+/).filter((x) => x && !/^\w+=/.test(x));
+    if (/^python[\d.]*$|^py$/.test(w[0]) && w[1] === "-m") w = w.slice(2);
+    w = w.filter((x) => !x.startsWith("-"));
+    while (/^(npx|bunx|uvx|uv|poetry|pipenv|run|exec|timeout|time|env|xvfb-run|\d+)$/.test(w[0])) w = w.slice(1);
+    if (!w.length) return false;
+    const tool = w[0].replace(/^.*[/\\]/, "").replace(/\.(exe|cmd)$/i, "").toLowerCase();
+    if (NOT_TESTS.test(tool)) return false;
+    if (/^(node|deno|bun|python[\d.]*|py|bash|sh|ruby|php|perl|pwsh|powershell)$/.test(tool)) return TESTY.test(w[1] || "");
+    if (/^(npm|pnpm|yarn|make|just|task|mvn|gradle|gradlew)$/.test(tool)) return !/^(install|add|i|ci|update)$/.test(w[1] || "") && w.slice(1).some((x) => TESTY.test(x) || /^(check|verify|ci)$/.test(x));
+    return w.slice(0, 2).some((x) => TESTY.test(x));
+  });
+}
 const KINDS = {
-  tests: word("tests?|specs?|pytest|vitest|jest|mocha|playwright|cypress|nextest|ctest|unittest|rspec|phpunit|gut|(make|just|npm run|pnpm|yarn) (check|verify|ci)"),
+  tests: { test: runsTests },
   lint: word("lint|clippy|ruff|eslint|biome|prettier|fmt|format|black|shellcheck|validate"), build: word("build|compile|tsc|msbuild|cargo (check|b)|make"), types: word("tsc|typecheck|type-check|mypy|pyright|cargo check"), any: /./,
 };
 function gateRuns(ctx) {
@@ -440,7 +461,7 @@ function checkGate(ctx, kind, tag) {
   if (!use.length) return [`no ${kind} run recorded this session. Run it as \`gatr run --tag <name> -- <cmd>\``];
   const latest = new Map(); for (const m of use) latest.set(m.cmd, m);
   // a later run of everything replaces a run on named files: `pytest` after `pytest tests/x.py`. Flags and filters do not count
-  const wider = (x, m) => x.at > m.at && m.cmd.startsWith(x.cmd + " ") && KINDS.tests.test(x.cmd) && m.cmd.slice(x.cmd.length).trim().split(/\s+/).every((a) => /^[^-].*([/\\]|::|\.\w+$)/.test(a));
+  const wider = (x, m) => x.at > m.at && m.cmd.startsWith(x.cmd + " ") && KINDS.tests.test(x.cmd) && m.cmd.slice(x.cmd.length).trim().split(/\s+/).every((a) => /^[^-].*([/\\]|::|\.\w+$)/.test(a) && !/\.\.\.|\*/.test(a) && find(ctx, a.split("::")[0]));
   const runs = [...latest.values()].filter((m) => !use.some((x) => wider(x, m)) && !ctx.skipped(m.cmd));
   if (!runs.length) return [`no ${kind === "any" ? "" : kind + " "}run is left to prove this once the skipped ones are gone. Skip the step itself if the user agreed to that`];
   const bad = [];
@@ -565,7 +586,7 @@ function checkPlaceholders(ctx) {
 
 // ---------- the rule table: every rule whose words appear in a step is run ----------
 const says = (kind, t) => t.split(/[.;,]|\bbut\b/).some((x) => polarity(kind, x) === "no");
-const named = (kind, t) => t.split(/[.;,]|\bbut\b/).some((x) => new RegExp(VERBS[kind].source, "i").test(x) && polarity(kind, x) !== "no" && !NEG.test(x.slice(0, x.search(new RegExp(VERBS[kind].source, "i")))));
+const named = (kind, t) => t.split(/[.;,]|\bbut\b/).some((x) => polarity(kind, x) === "yes" || new RegExp(VERBS[kind].source, "i").test(x) && polarity(kind, x) !== "no" && !NEG.test(x.slice(0, x.search(new RegExp(VERBS[kind].source, "i")))));
 const PR = /\bpull request\b|\bPR\b/i;
 export const RULES = [
   { id: "commit", says: "commit", when: (t) => named("commit", t.replace(/one-line commits?|conventional commits?/gi, "")), run: checkCommit, means: "git status is clean in every repo this session touched: nothing staged, changed, deleted, untracked, conflicted, stashed, hidden from status, half-merged, on a detached HEAD, or made this session but gitignored; and a new commit exists" },
@@ -576,7 +597,7 @@ export const RULES = [
   { id: "merge", says: "merge X into Y", when: (t) => /\bmerged?\b/i.test(t) && !/\bmerge (conflicts?|request)\b/i.test(t) && !/\b(don'?t|do not|never|without)\s+merg/i.test(t), run: checkMerge, means: "Y contains X" },
   { id: "tag", says: "tag v1.2.3", when: (t) => TAG.test(t), run: checkTag, means: "the tag exists" },
   { id: "pr", says: "pull request, PR (GitHub)", when: (t, c) => PR.test(t) && c.repos.some((r) => /github\.com/i.test(gitLine(r, "remote", "-v"))), run: checkPr, means: "a pull request is open or merged and has the newest commit" },
-  { id: "tests", says: "tests pass, run the tests", when: (t) => /\btests?\b[^.]*\b(pass(es|ed|ing)?|green|succeed|run|ran)\b|\b(run|rerun|pass)\b[^.]*\btests?\b|\btest suite\b/i.test(t), run: (c, t, i) => checkGate(c, "tests", i.gate), means: "gatr recorded the run this session, the newest run of each command exited 0, tests really ran, and no code changed since" },
+  { id: "tests", says: "tests pass, run the tests", when: (t) => /\btests?\b[^.]*\b(pass(es|ed|ing)?|green|succeed|run|ran)\b|\b(run|rerun|pass)\b[^.]*\btests?\b|\btest suite\b|\brun\s+(the\s+)?(pytest|vitest|jest|mocha|playwright|cypress|cargo nextest|ctest|gut)\b/i.test(t), run: (c, t, i) => checkGate(c, "tests", i.gate), means: "gatr recorded the run this session, the newest run of each command exited 0, tests really ran, and no code changed since" },
   { id: "lint", says: "lint, format", when: (t) => /\blint(s|ed|ing|er)?\b|\b(formatter|formatting) (passes|is clean)/i.test(t), run: (c, t, i) => checkGate(c, "lint", i.gate), means: "same, for lint" },
   { id: "types", says: "typecheck", when: (t) => /\btype-?\s?checks?\b/i.test(t), run: (c, t, i) => checkGate(c, "types", i.gate), means: "same, for types" },
   { id: "build", says: "build passes, it compiles", when: (t) => /\b(build|compile)s?\b[^.]*\b(pass(es)?|clean(ly)?|succeeds?|green|works)\b|\bit (builds|compiles)\b|\brun (the|a) build\b/i.test(t), run: (c, t, i) => checkGate(c, "build", i.gate), means: "same, for the build" },
@@ -640,7 +661,7 @@ export function judge(s) {
   const covers = (t) => doc.items.some((i) => words(i.text).includes(words(t))) || skipped(t);
   for (const [kind, v] of asked) {
     const id = { "pull request": "pr" }[kind] || kind;
-    const has = doc.items.some((i) => (id === "pr" ? PR.test(i.text) : id === "tests" ? /\btest/i.test(i.text) : RULES.find((r) => r.id === id).when(i.text, ctx)));
+    const has = doc.items.some((i) => (id === "pr" ? PR.test(i.text) : id === "tests" ? /\btest/i.test(i.text) || named("tests", i.text) : RULES.find((r) => r.id === id).when(i.text, ctx)));
     if (exists && !has && !skipped(v.text)) out.fails.push({ text: `Missing step: ${kind}`, why: [`the user said "${v.text}", and no step covers it`] });
   }
   if (exists) for (const t of want.steps) if (!covers(t)) out.fails.push({ text: `Missing step: ${t.slice(0, 120)}`, why: ["it is in the user's list but not in done-when.md. Add it word for word, or `skip: <its words> — <why>`"] });
@@ -656,7 +677,11 @@ export function judge(s) {
     if (i.gate && !rules.some((r) => /^(tests|lint|types|build)$/.test(r.id))) rules.push({ id: "gate", run: (c) => checkGate(c, "any", i.gate) });
     const why = [], key = words(i.text) + "|" + i.gate;
     ctx.how = [];
-    if (!s.bg && s.passed[key]?.act === s.act && !doc.bad.length) ctx.how = s.passed[key].how; // passed already, and this session has changed nothing since
+    if (!s.bg && s.passed[key]?.act === s.act && !doc.bad.length) { // passed already, and this session has changed nothing since: do not block, but do not hide it either
+      ctx.how = s.passed[key].how;
+      const now = rules.some((r) => r.id === "commit") ? checkCommit(ctx) : [], m = `"${i.text}" passed earlier, but now: ${now.join("; ")}. No command of this session that I can see did that.`;
+      if (now.length && !s.noted.includes(m)) { s.noted.push(m); out.notes.push(m); }
+    }
     else {
       for (const r of rules) try { why.push(...r.run(ctx, i.text, i)); } catch (e) { why.push(`the ${r.id} check could not run (${e.message})`); }
       if (why.length || !rules.length) delete s.passed[key]; else s.passed[key] = { act: s.act, how: ctx.how };

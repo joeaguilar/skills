@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 const STATE_DIR = process.env.DONE_GATE_STATE || path.join(os.homedir(), ".local", "state", "done-gate");
 const GATR_DIR = process.env.DONE_GATE_GATR || path.join(os.homedir(), ".local", "state", "gatr");
 const MAX_SAME = 6; // identical rounds before the agent is let go and the user is told
+const LARGE = 3; // files changed: from here on, work is a task and needs a checklist
 const MAX_ROUNDS = 15; // rounds of any kind after one user message
 const SELF = fileURLToPath(import.meta.url);
 
@@ -183,9 +184,13 @@ function scanLine(s, line, main) {
   if (main && a?.type === "queued_command" && (a.origin ? a.origin.kind === "human" : a.commandMode === "prompt")) addPrompt(s, text(a.prompt));
   if (s.late && main && j.type === "user" && !j.isMeta && !j.isSidechain && !j.toolUseResult && (!j.origin || j.origin.kind === "human")) addPrompt(s, text(j.message?.content));
   if (j.type === "user" && /moved to the background|running in (the )?background/i.test(line)) s.bg = true;
+  // the user's yes in plan mode: the result of that very call, not an error, with the plan in it
+  if (main && s.planId && j.type === "user" && typeof j.toolUseResult?.plan === "string" && Array.isArray(j.message?.content) && j.message.content.some((b) => b?.type === "tool_result" && b.tool_use_id === s.planId && !b.is_error)) s.plan = "the user approved a plan";
   if (j.type !== "assistant" || !Array.isArray(j.message?.content)) return;
   for (const b of j.message.content) {
     if (b?.type !== "tool_use") continue;
+    if (main && b.name === "ExitPlanMode") s.planId = b.id;
+    if (main && /^(TaskCreate|TodoWrite)$/.test(b.name)) s.plan ||= "the agent kept a task list";
     const p = b.input?.file_path ?? b.input?.notebook_path, cmd = b.input?.command;
     if (/^(Edit|Write|MultiEdit|NotebookEdit)$/.test(b.name) && typeof p === "string" && p) {
       const own = under(p, os.tmpdir()) || /[/\\]\.done-gate[/\\]/i.test(p) || under(p, path.join(os.homedir(), ".claude", "projects")) || under(p, path.join(os.homedir(), ".claude", "plans"));
@@ -225,10 +230,12 @@ const CLAUSE = /[,;:—–]|\b(?:but|then|and|so|until|unless|before|after|once)
 const NO = /\b(?:don'?t|don’t|do not|never|shouldn'?t|should not|mustn'?t|must not|can'?t|cannot|without|(?<!\b(?:if|why) )not)\b(?!\s+(?:forget|fail|hesitate|neglect|stop|just|only|mind|worry|(?:have|need|want) to (?:have to )?(?:remind|ask|tell|say|repeat|keep)|make (?:me|us))\b)/i;
 const WANTED = /\b(?:make sure|ensure|expect(?:ing)?|(?:i'?d|would) like|get|want|need|needs|should|must|have|until|be|see that)\b[^.?!\n]*$/i;
 const WHOLE = /^\s*(?:(?:it|this|that|them|anything|any of (?:it|this|that)|(?:the|your|my|these|those|any) (?:changes?|work))\b\s*)?(?:$|[.,;:!?)—–-]|(?:yet|or|nor|and|but|for now|please|either)\b)/i;
+const ASKS = new RegExp(WANTED.source + "|\\b(?:so|till|keep|start|try|let|make|before|by)\\b[^.?!\\n]*$", "i");
+const TELLS = /\b(?:(?:i|he|she|they)|(?:i|we|it|he|she|they|codex|claude)\s+(?:already|always)|(?!you\b)[\w-]+(?:['’]ll|\s+will)(?:\s+(?:also|now|then|always))?)\s+$/i; // "Codex will commit it" is news; "fix it commit it" is not
 const VERBS = {
   commit: /\bcomm?it(t?ed|t?ing)?\b(?!\s+(?:history|messages?|hash(?:es)?|log|id|sha|tree|rules?|style|format|[0-9a-f]{7,40})\b)|\b(?:in|into|as)\s+(?:separate|small|individual|two|three|\d+|their own|one-line|logical|atomic|clean)\s+(?:\w+\s+)?commits\b/gi,
   push: /\bpush(ed|ing)?\b(?!\s*(?:back|notifications?|button|through)\b)/gi,
-  tests: /\b(?:re-?run|run|running|pass|execute)\b[^.?!\n]{0,25}\btests?\b|\btests?\b[^.?!\n]{0,20}\b(?:pass(?:es|ing)?|green)\b|(?<=^|[,;]\s*|\band |\bthen |\bplease |\bto )(?:re-?)?test (?:it|this|that|everything|all|the)\b|\b(?:re-?run|run|running|execute)\s+(?:the\s+)?(?:pytest|vitest|jest|mocha|playwright|cypress|cargo nextest|ctest|gut)\b/gi,
+  tests: /\b(?:re-?run|run|running|pass|execute)\b[^.?!\n]{0,25}\btests?\b|\btests?\b[^.?!\n]{0,20}\b(?:pass(?:es|ing)?|green)\b|(?<=^|[,;]\s*|\band |\bthen |\bplease |\bto |\byou )(?:re-?)?test (?:it|this|that|everything|all|the)\b|\b(?:re-?run|run|running|execute)\s+(?:the\s+)?(?:pytest|vitest|jest|mocha|playwright|cypress|cargo nextest|ctest|gut)\b/gi,
   "pull request": /\b(?:open|create|make|raise|file|submit|put up)\b[^.?!\n]{0,20}\b(?:PR|pull request)\b/gi,
 };
 export function polarity(kind, t) { // the last word on it in one sentence: "yes", "no" or ""
@@ -244,6 +251,10 @@ export function polarity(kind, t) { // the last word on it in one sentence: "yes
     if (m[1] && !WANTED.test(before)) continue; // "I committed it", "pushing through" are not requests
     if (NO.test(before.replace(/\b(commit|push)\s+and\s+$/i, "$1 or ").split(CLAUSE).pop())) { if (WHOLE.test(after)) out = "no"; continue; }
     if (PAST.test(before)) continue;
+    if (!ASKS.test(before)) { // who does it, or that it is so, is news unless it is wished for
+      if (TELLS.test(before.replace(/\b(?:commit|push)\s+and\s+$/i, ""))) continue;
+      if (kind === "tests" && /^(?:tests?\b(?!\s+(?:it|this|that|everything|all|the)\b)|running\b)/i.test(m[0]) && !/\b(?:should|must|needs?|have to)\b/i.test(m[0])) continue;
+    }
     out = "yes";
   }
   return out;
@@ -659,6 +670,16 @@ function reposFor(s, doc) {
   }
   return [...roots.values()];
 }
+function work(ctx) { // files this session changed. A commit made before it began, such as one pulled in, is not its work
+  const { s } = ctx, out = new Map(s.edits.map(unix).filter((e) => newest(e) >= s.started).map((e) => [norm(e), e])); // not an edit that failed, or a file that has since moved
+  if (s.mutated || s.wrote) for (const root of ctx.repos) {
+    const base = s.base[norm(root)]?.head, add = (f) => { const p = path.join(root, f); if (f && !f.startsWith(".done-gate/") && !out.has(norm(p))) out.set(norm(p), p); };
+    for (const f of status(root).files) if (!isOld(s, root, f)) add(f.file);
+    for (const f of git(root, "log", "--name-only", "-z", "--format=", `--since=${new Date(s.started - 1000).toISOString()}`, base ? `${base}..HEAD` : "HEAD").out.split("\0")) add(f.trim());
+    for (const n of newStashes(root, s.started)) for (const f of git(root, "stash", "show", "--include-untracked", "--name-only", "-z", n).out.split("\0")) add(f.trim());
+  }
+  return [...out.values()];
+}
 export function judge(s) {
   const file = fileFor(s); let exists = false; try { exists = fs.statSync(file).isFile(); } catch { /* none yet */ }
   const doc = parse(exists ? fs.readFileSync(file, "utf8") : "");
@@ -672,10 +693,14 @@ export function judge(s) {
   }
   const changed = s.edits.length > 0 || s.mutated || (s.wrote && s.moved);
   const asked = [...want.found].filter(([, v]) => !v.no);
-  out.needed = changed || asked.length > 0 || want.steps.length > 0;
+  const tell = (m) => { if (!s.noted.includes(m)) { s.noted.push(m); out.notes.push(m); } };
+  // A plan, a direct request or a large job has to be accounted for. Talk, a list in a message and a small change do not.
   if (!exists || !doc.items.length) {
-    if (out.needed) {
-      const why = changed ? "this session changed things" : "the user asked for specific work";
+    const files = changed ? work(ctx) : [], did = files.length > 0 || s.mutated || (s.wrote && s.moved);
+    const begun = did && (s.begun || fs.existsSync(path.dirname(file))) && "this session began a checklist"; // emptying it or taking it away is no way out
+    const why = s.plan || begun || (files.length >= LARGE ? `this session changed ${files.length} files` : asked.length ? "the user asked for specific work" : "");
+    if (!why && did) tell(`done-gate: ${files.length ? `${files.length} file${files.length > 1 ? "s" : ""} changed` : "this session changed things"} without a checklist, so nothing was checked${files.length ? `: ${list(files.map((f) => path.basename(f)))}` : ""}`);
+    if (why) {
       out.fails.push({ text: "Write done-when.md", why: [`${why}, and ${exists ? "the checklist is empty" : "there is no checklist"}. Run \`node "${slash(SELF)}" init\`, then list every step the user asked for, in their words`] });
     }
   }
@@ -690,7 +715,9 @@ export function judge(s) {
     const has = doc.items.some((i) => (id === "pr" ? PR.test(i.text) : id === "tests" ? /\btest/i.test(i.text) || named("tests", i.text) : RULES.find((r) => r.id === id).when(i.text, ctx)));
     if (exists && !has && !skipped(v.text)) out.fails.push({ text: `Missing step: ${kind}`, why: [`the user said "${v.text}", and no step covers it`] });
   }
-  if (exists) for (const t of want.steps) if (!covers(t)) out.fails.push({ text: `Missing step: ${t.slice(0, 120)}`, why: ["it is in the user's list but not in done-when.md. Add it word for word, or `skip: <its words> — <why>`"] });
+  // A list in a message may be steps, or answers, or news. Nobody can tell by its looks, so the user is told and nothing is blocked.
+  const extra = doc.items.length ? want.steps.filter((t) => !covers(t)).map((t) => `"${t.slice(0, 120)}"`).filter((t) => !s.noted.includes(t)) : [];
+  if (extra.length) { s.noted.push(...extra); out.notes.push(`done-gate: you listed things the checklist does not have: ${extra.slice(0, 5).join("; ")}${extra.length > 5 ? ` and ${extra.length - 5} more` : ""}`); }
   for (const t of s.seen) if (!doc.items.some((i) => words(i.text) === words(t)) && !skipped(t)) out.fails.push({ text: t, why: ["this step was removed or reworded. Put it back, or `skip: <its words> — <why>`"] });
   for (const b of doc.bad) out.fails.push({ text: "done-when.md", why: [b] });
 
@@ -748,7 +775,7 @@ export function hook(e) {
   if (!s) s = begin(e, event !== "SessionStart" || e.source === "compact");
   if (event === "SessionStart") {
     save(s);
-    return { hookSpecificOutput: { hookEventName: event, additionalContext: `done-gate is on. Before you change anything, run \`node "${slash(SELF)}" init\` and list in ${slash(fileFor(s))} every step the user asked for, in their own words, one \`- [ ]\` each. When you stop, a script checks each step for real (a "commit" step fails while git status shows anything) and sends you back with what is unfinished. The done-gate skill has the rules.` } };
+    return { hookSpecificOutput: { hookEventName: event, additionalContext: `done-gate is on. Talk and small one-off changes need no checklist. A task does: a plan you and the user agreed on, work you suggested and they said yes to, anything of several steps or ${LARGE} or more files, or a request to commit, push, test or open a pull request. Before you start one, run \`node "${slash(SELF)}" init\` and list in ${slash(fileFor(s))} every step of it, in the user's own words where they gave them, one \`- [ ]\` each. When you stop, a script checks each step for real (a "commit" step fails while git status shows anything) and sends you back with what is unfinished. The done-gate skill has the rules.` } };
   }
   if (event === "UserPromptSubmit") { if (addPrompt(s, e.prompt)) { s.same = 0; s.rounds = 0; s.last = ""; } save(s); return {}; }
   if (event !== "Stop") return {};
@@ -804,6 +831,7 @@ function main(argv) {
   let s = load(id); if (!s) { s = begin({ session_id: id, cwd: process.cwd() }, false); save(s); }
   const f = fileFor(s);
   if (cmd === "init") {
+    if (!s.begun) { s.begun = true; save(s); }
     fs.mkdirSync(path.dirname(f), { recursive: true });
     const ig = path.join(s.root, ".done-gate", ".gitignore"); if (!fs.existsSync(ig)) fs.writeFileSync(ig, "*\n");
     if (!fs.existsSync(f)) fs.writeFileSync(f, TEMPLATE);

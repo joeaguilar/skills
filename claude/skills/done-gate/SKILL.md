@@ -1,6 +1,6 @@
 ---
 name: done-gate
-description: "Keep the done-when.md checklist that the done-gate Stop hook reads, so work cannot end with steps unfinished. Always on where the hook is installed: every session that changes something or is asked for specific work needs the checklist, and a script checks each step for real (a \"commit\" step fails while git status shows anything). Trigger before the first change of any task, when a Stop is sent back with \"These are the unfinished steps\", when the user adds a step mid-task, or on `/done-gate`, \"what's left\", \"done-when\", \"are you actually finished\". Do NOT trigger to plan or groom work (use `/sprint` or `/spec-writer`), to run a test or build (use `gatr`), or for a conversation that changes nothing."
+description: "Keep the done-when.md checklist that the done-gate Stop hook reads, so work cannot end with steps unfinished. Always on where the hook is installed: a task needs the checklist (an agreed plan, suggested work the user said yes to, several steps, three or more files, or a request to commit, push, test or open a pull request), and a script checks each step for real (a \"commit\" step fails while git status shows anything). Trigger before the first change of a task, when a Stop is sent back with \"These are the unfinished steps\", when the user adds a step mid-task, or on `/done-gate`, \"what's left\", \"done-when\", \"are you actually finished\". Do NOT trigger to plan or groom work (use `/sprint` or `/spec-writer`), to run a test or build (use `gatr`), for a conversation that changes nothing, or for a small one-off change."
 ---
 
 # done-gate: finished means checked
@@ -15,10 +15,26 @@ and you keep working. It runs at every Stop. It is not a mode to turn on.
 | `… check` | runs the same checks now, and shows which rule checks each step |
 | `… rules` | lists the rules |
 
+## What needs a checklist
+
+| What happened | At Stop |
+|---|---|
+| the user approved a plan in plan mode, or you kept a task list | blocks until there is a checklist and it is done |
+| the session changed three or more files | the same |
+| you ran `init` and changed something, then emptied or removed the checklist | the same |
+| the user asked for a commit, a push, tests or a pull request | the same |
+| one or two files changed, no checklist | the user is told that nothing was checked |
+| only talk, answers or a list of news in a message | nothing |
+| a checklist exists, and the user's message lists something it lacks | the user is told |
+
+The script cannot hear a plan agreed in chat, or a yes to work you suggested. If that
+work is more than a small one-off change, it is a task: **write the checklist before
+you start**, even if it will touch fewer than three files.
+
 ## What to do
 
-1. **Before the first change**, run `init` and write one `- [ ]` line for each step
-   the user asked for, **in their words**. Copy a numbered or bulleted plan line for
+1. **Before the first change of a task**, run `init` and write one `- [ ]` line for each
+   step that was agreed, **in the user's words** where they gave them. Copy a numbered or bulleted plan line for
    line. If a standing rule applies, such as committing each finished unit, add it too.
 2. Run `check` once. A step marked `nothing; needs evidence` has no rule behind it.
    If it can be measured, give it a `gate:`. Reword now if a rule misread it: later,
@@ -77,8 +93,11 @@ red checks, issues, placeholders, commit messages, named files, and "don't commi
   If files changed in some way it cannot place, it does not block, but the user is told.
 - After six rounds with no progress, or fifteen rounds after one message, it lets you
   stop and tells the user **NOT DONE** with the list. That is a failure, not a way out.
-- It reads requests from the user's own words. A plan inside pasted text is not picked
-  up, so copy those steps into the list yourself.
+- It blocks on a direct request to commit, push, test or open a pull request that the
+  checklist lacks. Any other step you leave out is yours to catch: a list in a message
+  is only reported to the user, and a plan inside pasted text is not read at all.
+- Files made by a command are counted from git, so another session's changes in the same
+  repo can count too once this session has written something there.
 - It sees a shell change only in a git repo. Outside one, only Edit and Write count.
 
 ## Don't

@@ -200,11 +200,18 @@ function scanLine(s, line, main) {
 }
 
 // ---------- what the user asked for, in their own words ----------
-function addPrompt(s, text) {
-  if (typeof text !== "string" || /^\s*(<task-notification|Another Claude session sent|This session is being continued|\[SYSTEM NOTIFICATION|\[Request interrupted)/.test(text)) return;
+// Another agent's message. Its real closing tag is at column 0; Claude Code indents the lines inside.
+const noReports = (t) => t.replace(/^<agent-message\b[^>\n]*>[\s\S]*?(?:^<\/agent-message>|$(?![\s\S]))/gm, "");
+function addPrompt(s, text) { // false when none of it came from the user
+  if (typeof text !== "string") return true;
+  const own = noReports(text.replace(/\r/g, ""));
+  if (text.trim() && !own.trim()) return false;
+  text = own;
+  if (/^\s*(<task-notification|Another Claude session sent|This session is being continued|\[SYSTEM NOTIFICATION|\[Request interrupted)/.test(text)) return false;
   let t = text.replace(/<(system-reminder|local-command-\w+|command-name|command-message)>[\s\S]*?<\/\1>/g, "").replace(/<pasted_content[\s\S]*?<\/pasted_content[^>]*>/g, "").replace(/<\/?command-args>/g, "").replace(/\r/g, "").trim().replace(/^\/[\w:-]+\s*/, "");
   if (t.length > 200000) t = t.slice(0, 100000) + "\n" + t.slice(-100000);
   if (t && s.prompts.at(-1) !== t) s.prompts.push(t);
+  return true;
 }
 // "don't commit" is a no only when it governs the verb itself: not "don't forget to commit".
 const NEG = /(?:\b(?:don'?t|don’t|do not|never|not to|please not|no need to|stop|avoid|without|hold off(?: on)?)\s+(?:(?:you|ever|actually|yet|please|go and|have to|need to|(?:commit|push|run|test)(?:ting|ing)?\s+(?:or|and|nor))\s+){0,2})$/i;
@@ -652,7 +659,7 @@ export function judge(s) {
   const file = fileFor(s); let exists = false; try { exists = fs.statSync(file).isFile(); } catch { /* none yet */ }
   const doc = parse(exists ? fs.readFileSync(file, "utf8") : "");
   const ctx = { s, doc, repos: reposFor(s, doc), notes: [], how: [] };
-  const want = asks(s.prompts), out = { file, exists, fails: [], done: [], word: [], blocked: [], notes: ctx.notes, doc, waiting: "" };
+  const want = asks(s.prompts.map(noReports)), out = { file, exists, fails: [], done: [], word: [], blocked: [], notes: ctx.notes, doc, waiting: "" };
 
   for (const k of ["commit", "push"]) if (want.found.get(k)?.no) {
     const p = RULES.find((r) => r.id === "no-" + k).run(ctx);
@@ -739,7 +746,7 @@ export function hook(e) {
     save(s);
     return { hookSpecificOutput: { hookEventName: event, additionalContext: `done-gate is on. Before you change anything, run \`node "${slash(SELF)}" init\` and list in ${slash(fileFor(s))} every step the user asked for, in their own words, one \`- [ ]\` each. When you stop, a script checks each step for real (a "commit" step fails while git status shows anything) and sends you back with what is unfinished. The done-gate skill has the rules.` } };
   }
-  if (event === "UserPromptSubmit") { addPrompt(s, e.prompt); s.same = 0; s.rounds = 0; s.last = ""; save(s); return {}; }
+  if (event === "UserPromptSubmit") { if (addPrompt(s, e.prompt)) { s.same = 0; s.rounds = 0; s.last = ""; } save(s); return {}; }
   if (event !== "Stop") return {};
 
   scan(s, e.transcript_path);

@@ -200,18 +200,21 @@ function scanLine(s, line, main) {
 }
 
 // ---------- what the user asked for, in their own words ----------
-// Another agent's message. Its real closing tag is at column 0; Claude Code indents the lines inside.
-const noReports = (t) => t.replace(/^<agent-message\b[^>\n]*>[\s\S]*?(?:^<\/agent-message>|$(?![\s\S]))/gm, "");
+// Messages from other agents and sessions. Only a whole block counts: sender, body, and a closing tag alone
+// on its line. Anything less may be the user writing about the tags. Claude Code indents an agent's lines, so the
+// first closing tag at column 0 is the real one; for other sessions that is not known, so the last one is.
+const noReports = (t) => t.replace(/(^|\n)<agent-message from="[^"\n]*"[^>\n]*>\n(?:[\s\S]*?\n)?<\/agent-message>(?=\n|$)/g, "$1")
+  .replace(/(^|\n)<cross-session-message from="[^"\n]*"[^>\n]*>\n(?:[\s\S]*\n)?<\/cross-session-message>(?=\n|$)/g, "$1");
 function addPrompt(s, text) { // false when none of it came from the user
   if (typeof text !== "string") return true;
   const own = noReports(text.replace(/\r/g, ""));
-  if (text.trim() && !own.trim()) return false;
+  const report = own.length < text.replace(/\r/g, "").length;
   text = own;
   if (/^\s*(<task-notification|Another Claude session sent|This session is being continued|\[SYSTEM NOTIFICATION|\[Request interrupted)/.test(text)) return false;
   let t = text.replace(/<(system-reminder|local-command-\w+|command-name|command-message)>[\s\S]*?<\/\1>/g, "").replace(/<pasted_content[\s\S]*?<\/pasted_content[^>]*>/g, "").replace(/<\/?command-args>/g, "").replace(/\r/g, "").trim().replace(/^\/[\w:-]+\s*/, "");
   if (t.length > 200000) t = t.slice(0, 100000) + "\n" + t.slice(-100000);
   if (t && s.prompts.at(-1) !== t) s.prompts.push(t);
-  return true;
+  return !!t || !report;
 }
 // "don't commit" is a no only when it governs the verb itself: not "don't forget to commit".
 const NEG = /(?:\b(?:don'?t|don’t|do not|never|not to|please not|no need to|stop|avoid|without|hold off(?: on)?)\s+(?:(?:you|ever|actually|yet|please|go and|have to|need to|(?:commit|push|run|test)(?:ting|ing)?\s+(?:or|and|nor))\s+){0,2})$/i;
@@ -246,7 +249,7 @@ export function polarity(kind, t) { // the last word on it in one sentence: "yes
 }
 // A numbered line that is nothing but a reply ("1. Yes."). Questions stay steps: too many of them are
 // requests ("is there a way we can ...?"), and a dropped request is worse than one visible `skip:`.
-const answer = (t) => /^(?:(?:yes|yeah|yep|yup|yea|no|nope|nah|ok|okay|sure|correct|right|agreed|fine|both|neither|either|true|false|maybe|thanks|thank you|please|cool|sounds good|go ahead)(?:[\s.,!]+|$))+$/i.test(t);
+const answer = (t) => /^(?:(?:yes|yeah|yep|yup|yea|no|nope|nah|ok|okay|sure|right|agreed|fine|both|neither|either|true|false|maybe|thanks|thank you|please|cool|sounds good|go ahead)(?:[\s.,!]+|$))+$/i.test(t);
 function asks(prompts) {
   const found = new Map(), steps = []; // kind -> {no, text}; the latest sentence wins
   for (const p of prompts) {
@@ -260,9 +263,9 @@ function asks(prompts) {
     for (const l of p.split("\n")) {
       if (/^\s*```/.test(l)) { fence = !fence; continue; }
       const m = l.match(fence ? /^\s*(?:\d+[.)]|step \d+:?)\s+(.{4,})$/i : /^\s*(?:\d+[.)]|[a-z]\)|[-*•]|step \d+:?)\s+(?:\[.\]\s*)?(.{4,})$/i);
-      if (m) got.push(m[1].trim());
+      if (m) got.push({ t: m[1].trim(), n: /^\s*\d/.test(l) });
     }
-    if (got.length >= 2) steps.push(...got.filter((t) => !answer(t)));
+    if (got.length >= 2) steps.push(...got.filter((g) => !(g.n && answer(g.t))).map((g) => g.t));
   }
   return { found, steps: [...new Set(steps)] };
 }

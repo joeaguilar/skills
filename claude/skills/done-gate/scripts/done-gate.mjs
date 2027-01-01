@@ -237,6 +237,9 @@ export function polarity(kind, t) { // the last word on it in one sentence: "yes
   }
   return out;
 }
+// A numbered line that is nothing but a reply ("1. Yes."). Questions stay steps: too many of them are
+// requests ("is there a way we can ...?"), and a dropped request is worse than one visible `skip:`.
+const answer = (t) => /^(?:(?:yes|yeah|yep|yup|yea|no|nope|nah|ok|okay|sure|correct|right|agreed|fine|both|neither|either|true|false|maybe|thanks|thank you|please|cool|sounds good|go ahead)(?:[\s.,!]+|$))+$/i.test(t);
 function asks(prompts) {
   const found = new Map(), steps = []; // kind -> {no, text}; the latest sentence wins
   for (const p of prompts) {
@@ -252,7 +255,7 @@ function asks(prompts) {
       const m = l.match(fence ? /^\s*(?:\d+[.)]|step \d+:?)\s+(.{4,})$/i : /^\s*(?:\d+[.)]|[a-z]\)|[-*•]|step \d+:?)\s+(?:\[.\]\s*)?(.{4,})$/i);
       if (m) got.push(m[1].trim());
     }
-    if (got.length >= 2) steps.push(...got);
+    if (got.length >= 2) steps.push(...got.filter((t) => !answer(t)));
   }
   return { found, steps: [...new Set(steps)] };
 }

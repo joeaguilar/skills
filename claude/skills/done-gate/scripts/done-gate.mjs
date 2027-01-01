@@ -122,7 +122,8 @@ function shellKind(cmd) { // "git": writes to a repo's history or index; "write"
   if (/HEREDOC/.test(bare) || />/.test(bare.replace(/"[^"]*"|'[^']*'/g, " ").replace(/[-=]>/g, " "))) kind = "write";
   for (const part of bare.replace(/"[^"]*"|'[^']*'/g, (q) => q.replace(/[;|&\n]/g, " ")).split(/\|\||&&|[;|&\n]|\$\(/)) {
     const c = part.trim().replace(KEYWORDS, "").trim(); if (!c || /^(done|fi|esac|\}|\)|for\b|case\b|#)/.test(c) || /^[A-Za-z_$]\w*=\S*$/.test(c)) continue;
-    const w = c.match(/^"?([^\s"]+)/)[1].replace(/^.*[/\\]/, "").replace(/\.exe$/i, "").toLowerCase();
+    if (/^"\s*"?$/.test(c)) continue; // only an empty string: PowerShell prints it, nothing runs
+    const w = (c.match(/^"?([^\s"]+)/)?.[1] ?? "").replace(/^.*[/\\]/, "").replace(/\.exe$/i, "").toLowerCase();
     if (w === "git") { if (gitWrites(c.slice(c.search(/git/i) + 3).replace(/^\.exe/i, "").replace(/^"/, ""))) return "git"; continue; }
     if (w === "gh" && /\b(pr|release|issue)\s+(create|merge|edit|close)\b/.test(c)) return "git";
     if (/^gitea/.test(w) || w === "bash" && /gitea-ship/.test(c)) return "git";

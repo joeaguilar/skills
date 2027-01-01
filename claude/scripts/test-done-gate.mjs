@@ -235,6 +235,13 @@ for (const c of ["godot --headless --path . --script tools/sheet.gd -- res://tes
   test("U1 not a test run: " + c, () => { const w = started(); w.gatr("x", c, 0); w.list("- [x] All tests pass\n"); blocks(w.stop(), /no tests run recorded/); });
 test("U2 skills the Claude app syncs by itself are not this session's work", () => { const w = world(); w.write(".gitignore", "claude/skills/synced/\n"); w.commit(); w.begin(); w.edit("a.txt", "b\n"); w.commit(); w.write("claude/skills/synced/x/manifest.json"); w.list("- [x] Commit it\n"); passes(w.stop(), /1 checked/); });
 
+// ---- a command part with no word at its start broke the hook, and every later stop with it; seen live on 2027-01-01 ----
+for (const c of ['""', '" "', '"', 'ls; ""; ls', 'ls | ForEach-Object { $_ }; ""', '"\n"'])
+  test("X1 an empty string only reads: " + JSON.stringify(c), () => { const w = started(); w.sh(c, w.repo, () => w.write("a.txt", "b\n")); passes(w.stop()); });
+for (const c of ['" my tool" --go', `'"'`, '"" ""', "''", "'2>&1'", '"" x', 'ls; " a b" x', 'grep -n "a\\") ||" a.txt'])
+  test("X2 an unreadable command counts as a change: " + JSON.stringify(c), () => { const w = started(); w.sh(c, w.repo, () => w.write("a.txt", "b\n")); blocks(w.stop(), /Write done-when\.md/); });
+test("X3 what follows an empty string is still read", () => { const w = started(); w.sh('""; git commit -am x', w.repo, () => { w.write("a.txt", "b\n"); w.commit(); }); blocks(w.stop(), /Write done-when\.md/); });
+
 const shard = process.argv[2];
 if (shard === undefined) {
   const outs = await Promise.all([...Array(SHARDS).keys()].map((n) => new Promise((ok) => { let o = ""; const p = spawn("node", [SELF, String(n)]); p.stdout.on("data", (d) => (o += d)); p.stderr.on("data", (d) => (o += d)); p.on("close", (c) => ok([c, o])); })));

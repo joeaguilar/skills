@@ -42,7 +42,7 @@ go("the project folder wins over where a command went", "- [ ] Lock\n", "remind"
 { const r = spawnSync("node", [GATE, "hook"], { input: "nope", encoding: "utf8", env }); n++; say(/could not read/.test(r.stdout) && !/block/.test(r.stdout), "bad input never traps the agent", r.stdout); }
 // found by the cross-model review
 go("the count holds across turns", "- [ ] Lock\n", "stop", /^NOT DONE/, { stop_hook_active: false }, 4);
-go("a broken counter lets go", "- [ ] Lock\n", "stop", /^NOT DONE/, {}, 1, (d) => { fs.writeFileSync(path.join(d, ".done-gate", "sess0000", "reminded.json"), '{"sig":"Lock","n":"bad"}'); return {}; });
+go("a broken counter lets go", "- [ ] Lock\n", "stop", /^NOT DONE/, {}, 1, (d) => { fs.writeFileSync(path.join(d, ".done-gate", "sess0000", "reminded.json"), '{"left":11,"n":"bad"}'); return {}; });
 go("a blocked task is still shown next to an open one", "- [ ] Pick\n  blocked: needs you\n- [ ] Lock\n", "remind", /Blocked: Pick \(needs you\)/);
 go("a question shows when everything else is blocked", "- [ ] Pick\n  blocked: needs you\n\nwaiting: May I?\n", "stop", /May I\?[\s\S]*Blocked: Pick/);
 go("boxes in a tilde fence do not count", "~~~\n- [ ] a\n~~~\n- [x] b\n", "stop");
@@ -66,6 +66,52 @@ go("the user's word comes first", "- [ ] Lock\n", "remind", /^(?![\s\S]*Nothing 
   const f = path.join(root, "seed", ".done-gate", "sess0000", "done-when.md"); n++;
   spawnSync("node", [GATE, "init", f], { env }); const l = fs.existsSync(f) ? fs.readFileSync(f, "utf8") : "";
   say(/- \[ \] Lint and tests run and pass/.test(l) && /- \[ \] My work is committed/.test(l), "a new list ends with lint and commit", l);
+}
+// when the plan is finished, Git and the lint record are looked at, not the tick
+{
+  const sh = (d, ...a) => spawnSync("git", ["-C", d, "-c", "core.hooksPath=", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", ...a], { encoding: "utf8" });
+  const DONE = "- [x] Paint\n" + TWO("x"), put = (d, f, x = "x\n") => { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), x); };
+  const real = (name, steps) => { // steps(w) acts after the plan is made; w.stop(want, re) is a Stop
+    const d = path.join(root, `git-${++n}`), gatr = path.join(d, "..", `gatr-${n}`), list = path.join(d, ".done-gate", "sess0000", "done-when.md"), out = [];
+    fs.mkdirSync(path.join(gatr, `git-${n}-1`), { recursive: true }); fs.mkdirSync(d); sh(d, "init", "-q"); put(d, "a.js"); put(d, "old.js"); sh(d, "add", "-A"); sh(d, "commit", "-qm", "start"); put(d, "old.js", "left dirty before the plan\n");
+    const past = new Date(Date.now() - 60000); fs.utimesSync(path.join(d, "old.js"), past, past);
+    const e = { ...env, DONE_GATE_GATR: gatr }, w = { d, list, put: (f, x) => put(d, f, x), commit: (...f) => { sh(d, "add", ...f); sh(d, "commit", "-qm", "x"); }, write: (x) => fs.writeFileSync(list, x),
+      init: () => spawnSync("node", [GATE, "init", list], { env: e }),
+      gatr: (exit = 0, tag = "lint", at = Date.now() + 1000, of = d) => fs.writeFileSync(path.join(gatr, `git-${n}-1`, `${Math.random()}.meta.json`), JSON.stringify({ tag, exit, started: new Date(at).toISOString().slice(0, 19).replace(/T(\d\d):(\d\d):/, "T$1-$2-") + "Z", project_path: "\\\\?\\" + of })),
+      stop: (want, re, x = {}) => { const o = JSON.parse(spawnSync("node", [GATE, "hook"], { input: JSON.stringify({ session_id: "sess0000-x", cwd: d, hook_event_name: "Stop", ...x }), encoding: "utf8", env: e }).stdout), got = o.decision === "block" ? "block" : "stop", s = o.reason || o.systemMessage || ""; out.push([want === got && (re ? re.test(s) : !s), want, o]); } };
+    w.init(); w.write(DONE); steps(w); const f = out.find((x) => !x[0]); say(!f, name, JSON.stringify(f));
+  };
+  real("ticked but not committed is sent back, naming the file and what to do", (w) => { w.put("a.js", "new\n"); w.gatr(); w.stop("block", /not committed[^\n]*\n- a\.js\n[\s\S]*git add[\s\S]*not mine: <file>/); });
+  real("committed and linted is done, and says nothing", (w) => { w.put("a.js", "new\n"); w.commit("a.js"); w.gatr(); w.stop("stop"); });
+  real("dirt from before the plan is not asked about", (w) => { w.gatr(); w.stop("stop"); });
+  real("a new file counts", (w) => { w.put("src/new file.js"); w.gatr(); w.stop("block", /src\/new file\.js|src\//); });
+  real("old dirt changed again counts", (w) => { w.put("old.js", "again\n"); w.gatr(); w.stop("block", /- old\.js/); });
+  real("another agent's file: say so once, and the user is told", (w) => { w.put("a.js", "mine\n"); w.commit("a.js"); w.put("codex/b.js"); w.put("codex/c.js"); w.gatr(); w.stop("block", /codex/); w.write(DONE + "\nnot mine: codex/\n"); w.stop("stop", /another agent's[\s\S]*codex/); w.put("codex/d.js"); w.stop("stop"); });
+  real("a folder said not to be mine does not cover others", (w) => { w.put("codex/b.js"); w.put("codex2/b.js"); w.gatr(); w.write(DONE + "\nnot mine: codex\n"); w.stop("block", /- codex2/); });
+  real("everything cannot be waved away at once", (w) => { w.put("a.js", "new\n"); w.gatr(); w.write(DONE + "\nnot mine: *\nnot mine: .\nnot mine: /\n"); w.stop("block", /- a\.js/); });
+  real("once it passed, later talk is never checked", (w) => { w.gatr(); w.stop("stop"); w.put("a.js", "codex at work\n"); w.stop("stop"); });
+  real("a new plan is checked again", (w) => { w.stop("stop"); w.init(); w.write("- [x] Two\n" + TWO("x")); w.put("a.js", "new\n"); w.gatr(); w.stop("block", /a\.js/); });
+  real("no passing lint or test since the plan began", (w) => { w.put("a.js", "new\n"); w.commit("a.js"); w.gatr(0, "lint", Date.now() - 600000); w.gatr(1); w.gatr(0, "red-x"); w.stop("block", /no lint or test run has passed[\s\S]*gatr run --tag lint[\s\S]*lint: none/); w.gatr(); w.stop("stop"); });
+  real("another project's run does not count", (w) => { w.put("a.js", "new\n"); w.commit("a.js"); w.gatr(0, "lint", Date.now() + 1000, path.join(w.d, "..", "else")); w.stop("block", /lint/); });
+  real("a project without lint says so", (w) => { w.put("a.js", "new\n"); w.commit("a.js"); w.write(DONE + "\nlint: none, only data here\n"); w.stop("stop", /lint[\s\S]*only data here/); });
+  real("words need no lint", (w) => { w.put("README.md", "new\n"); w.commit("README.md"); w.stop("stop"); });
+  real("nothing changed needs no lint", (w) => { w.stop("stop"); });
+  real("a commit that is blocked is the user's call", (w) => { w.put("a.js", "new\n"); w.gatr(); w.write("- [x] Paint\n- [x] Lint and tests run and pass\n- [ ] My work is committed\n  blocked: you said do not commit\n"); w.stop("stop", /do not commit/); });
+  real("three times and it lets go, even as the files change", (w) => { w.gatr(); for (const i of [1, 2, 3]) { w.put(`f${i}.js`); w.stop("block", /f1/); } w.put("f4.js"); w.stop("stop", /^NOT DONE[\s\S]*not committed/); });
+  real("open steps come first, one thing at a time", (w) => { w.put("a.js", "new\n"); w.write("- [ ] Paint\n" + TWO(" ")); w.stop("block", /still open:\n- Paint/); });
+  // found by the cross-model review
+  real("a running dev server does not hide uncommitted work", (w) => { w.put("a.js", "new\n"); w.gatr(); w.stop("block", /a\.js/, { background_tasks: [{ status: "running" }] }); });
+  real("steps added after it passed are a new plan, checked from there", (w) => { w.gatr(); w.stop("stop"); w.write("- [ ] More\n" + TWO("x")); w.stop("block", /- More/); w.put("a.js", "new\n"); w.write("- [x] More\n" + TWO("x")); w.gatr(); w.stop("block", /- a\.js/); w.commit("a.js"); w.stop("stop"); });
+  real("rewording a task does not start the count again", (w) => { for (const x of ["a", "b", "c"]) { w.write(`- [ ] ${x}\n`); w.stop("block", /open/); } w.write("- [ ] d\n"); w.stop("stop", /^NOT DONE/); });
+  real("getting a task done does start it again", (w) => { w.write("- [ ] a\n- [ ] b\n"); for (let i = 0; i < 3; i++) w.stop("block", /open/); w.write("- [x] a\n- [ ] b\n"); w.stop("block", /- b/); });
+  real("a new plan gets its own three reminders", (w) => { w.write("- [ ] a\n"); for (let i = 0; i < 3; i++) w.stop("block", /open/); w.write("- [x] a\n" + TWO("x")); w.init(); w.write("- [ ] a\n"); w.stop("block", /- a/); });
+  real("any file name can be given as not mine", (w) => { w.put("a - b, c.js"); w.put("d (1).js"); w.gatr(); w.write(DONE + "\nnot mine: a - b, c.js\nnot mine: `d (1).js`\n"); w.stop("stop", /another agent's/); });
+  real("a reason after the name is fine", (w) => { w.put("codex/b.js"); w.put("c.js"); w.gatr(); w.write(DONE + "\n- **not mine:** `codex/` (Codex), c.js — theirs\n"); w.stop("stop", /codex\/b\.js, c\.js|c\.js, codex\/b\.js/); });
+  real("deleting a file that was dirty before the plan counts", (w) => { fs.renameSync(path.join(w.d, "old.js"), path.join(w.d, "..", `moved-${n}.js`)); w.gatr(); w.stop("block", /- old\.js/); });
+  real("no gatr here at all: nothing to ask, but commit still counts", (w) => { const g = path.join(w.d, "..", `gatr-${n}`); fs.renameSync(g, g + "-away"); w.put("a.js", "new\n"); w.stop("block", /^(?![\s\S]*no lint)[\s\S]*- a\.js/); });
+  real("a question without a plan is not its business", (w) => { w.write("waiting: hm?\n" + TWO(" ")); w.stop("stop"); });
+  real("work in a second project counts when the plan names it", (w) => { const o = path.join(w.d, "..", `other-${n}`); fs.mkdirSync(o); sh(o, "init", "-q"); put(o, "z.js"); w.gatr(); w.stop("stop"); w.init(); w.write(`- [x] Two\n${TWO("x")}\nrepo: ${o}\n`); w.put("q.js"); w.commit("q.js"); put(o, "z.js", "new\n"); w.stop("block", new RegExp(`other-${n}[^\\n]*\\n- z\\.js`)); });
+  real("a list from before this version is left alone", (w) => { fs.writeFileSync(path.join(path.dirname(w.list), "start.json"), ""); w.put("a.js", "new\n"); w.stop("stop"); });
 }
 console.log(bad ? `done-gate: FAILED (${bad} of ${n})` : `done-gate: all ${n} cases passed`);
 process.exitCode = bad ? 1 : 0;

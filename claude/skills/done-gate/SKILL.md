@@ -5,9 +5,10 @@ description: "Keep the done-when.md checklist that the done-gate Stop hook reads
 
 # done-gate: don't forget the open tasks
 
-When you stop, a script reads this session's `done-when.md` and sends back any task
-that is still open. That is all it does. It never looks at git, test runs, other
-projects or what anyone said.
+When you stop, a script reads this session's `done-when.md`. No plan, no gate. Open tasks
+are sent back to you. Once every task is ticked it looks at Git and the gatr record once:
+the work must be committed, and a lint or test run must have passed. After that it leaves
+the session alone until the next plan.
 
 1. When the user agrees to a plan, or to work of several steps, make the list before
    you start. The message at the start of the session has the exact `init` command and
@@ -30,17 +31,28 @@ waiting: Which remote should I push to?
 
 | The list says | At Stop |
 |---|---|
-| no plan, so no steps on a list; or everything ticked | you stop, silently |
+| no plan, so no steps on a list | you stop, silently |
+| everything ticked, committed and linted | you stop, silently |
 | open tasks | you are reminded of them and keep working |
 | open tasks, and background work still running | you stop; the user sees what is open |
 | `blocked: <why>` under a task | that task does not hold you; the user is told why |
 | `waiting: <question>` on its own line | you stop, and the user sees the question. Take the line out once it is answered |
 | the same tasks still open after three reminders | you stop, and the user is told **NOT DONE** |
 
-It cannot tell whether a ticked task was really done. That is on you: run the checks,
-and say so plainly when something was not done. Don't tick, block or delete a task to
-get past it.
+When every task is ticked:
 
-The script must stay this small. It reads a list. Proving work belongs to `gatr` and to
-a reviewer, and guessing at it here is what made the first version block people over
-other sessions' work.
+| It finds | Do this |
+|---|---|
+| files changed since the plan began and not committed | commit yours by name (`git add <file>`). Another agent's? Leave them, and add `not mine: <file or folder/>`, one per line; the user is told |
+| code changed, and no lint or test run has passed since | `gatr run --tag lint -- <command>` from that folder. The project has none? Add `lint: none, <why>`; the user is told |
+| the user said not to commit | untick that line and put `blocked: <why>` under it |
+
+If the plan changes another project too, add `repo: <its folder>` so it is looked at as well.
+
+It cannot tell whether the other steps were really done. That is on you: say so plainly when
+something was not. Don't tick, block or delete a task to get past it, and never commit
+another agent's files to make it quiet.
+
+The script must stay this small. It never guesses who changed a file, and it does not read
+messages, transcripts or commands. Doing that is what made the first version block people
+over other sessions' work. When a rule misfires, remove the rule.

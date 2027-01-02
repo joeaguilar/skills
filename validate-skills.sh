@@ -405,5 +405,17 @@ if [ "$FRONTMATTER_ONLY" -eq 0 ]; then
 fi
 
 echo
+echo "== 13. codex-gate self-test =="
+# The Codex hooks: Docker needs the owner's say, edits get committed, repos live in the projects folder.
+if [ "$FRONTMATTER_ONLY" -eq 0 ]; then
+  if cg_out="$(node "$REPO_DIR/codex/scripts/test-codex-gate.mjs" 2>&1)"; then
+    echo "  OK: $(printf '%s\n' "$cg_out" | tail -1)"
+  else
+    printf '%s\n' "$cg_out" | grep -v '^ok ' | sed 's/^/  /'
+    echo "  ERROR: codex-gate self-test failed"; errors=$((errors+1))
+  fi
+fi
+
+echo
 echo "== Summary: $errors error(s), $warns staleness warning(s) =="
 [ "$errors" -eq 0 ] && { [ "$STRICT_STALENESS" -eq 0 ] || [ "$warns" -eq 0 ]; }

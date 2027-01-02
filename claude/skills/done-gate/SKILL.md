@@ -12,9 +12,10 @@ projects or what anyone said.
 1. When the user agrees to a plan, or to work of several steps, make the list before
    you start. The message at the start of the session has the exact `init` command and
    the file's path.
-2. Write one `- [ ]` line per step, in the user's words, above the two lines `init` puts
+2. Run `init` again for a later plan in the same session: it asks for lint and commit afresh.
+3. Write one `- [ ]` line per step, in the user's words, above the two lines `init` puts
    there: lint and tests pass, and your work is committed. Add steps they add later.
-3. Tick a step when it is done and checked, not when it is started.
+4. Tick a step when it is done and checked, not when it is started.
 
 ```markdown
 # Done when
@@ -29,7 +30,7 @@ waiting: Which remote should I push to?
 
 | The list says | At Stop |
 |---|---|
-| no plan, so no list; or everything ticked | you stop, silently |
+| no plan, so no steps on a list; or everything ticked | you stop, silently |
 | open tasks | you are reminded of them and keep working |
 | open tasks, and background work still running | you stop; the user sees what is open |
 | `blocked: <why>` under a task | that task does not hold you; the user is told why |

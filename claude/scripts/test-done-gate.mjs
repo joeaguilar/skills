@@ -48,7 +48,20 @@ go("a question shows when everything else is blocked", "- [ ] Pick\n  blocked: n
 go("boxes in a tilde fence do not count", "~~~\n- [ ] a\n~~~\n- [x] b\n", "stop");
 go("waiting for background work is not stopping", "- [ ] Lock\n", "stop", /^Waiting for background work[\s\S]*Lock/, { background_tasks: [{ id: "b", type: "shell", status: "running" }] });
 go("finished background work does not excuse an open task", "- [ ] Lock\n", "remind", /Lock/, { background_tasks: [{ id: "b", type: "shell", status: "completed" }] });
-go("a block says what to do next", "- [ ] Lock\n", "remind", /What to do now:\n1\. Do each task[\s\S]*2\. Tick it[\s\S]*done-when\.md[\s\S]*3\. Only the user can unblock it\?[\s\S]*4\. Need an answer/);
+go("a block says what to do next", "- [ ] Lock\n", "remind", /What to do now:\n1\. Do each task[\s\S]*2\. Tick it[\s\S]*done-when\.md[\s\S]*3\. Cannot finish it yourself[\s\S]*4\. Need an answer/);
+// found by the 30-agent rundown
+const TWO = (x) => `- [${x}] Lint and tests run and pass (tick it if this project has none)\n- [${x}] My work is committed (only my files, not another agent's)\n`;
+go("a list with no steps in it is not a plan", "# Done when\n\n" + TWO(" "), "stop");
+go("lint and commit count once there is a plan", "- [x] Paint\n" + TWO(" "), "remind", /open:\n- Lint and tests[\s\S]*- My work is committed/);
+go("bulleted and bold notes work", "- [ ] Pick\n  - **Blocked:** needs you\n- [-] Dropped\n", "stop", /^Blocked: Pick \(needs you\)/);
+go("a bulleted question works", "- [ ] Lock\n- waiting: Which door?\n", "stop", /Which door/);
+go("the user's word comes first", "- [ ] Lock\n", "remind", /^(?![\s\S]*Nothing else is being asked)[\s\S]*The user said stop, pause or just answer\?[\s\S]*waiting: paused by the user/);
+{ // a second plan in the same session asks for lint and commit again
+  const f = path.join(root, "second", ".done-gate", "sess0000", "done-when.md"); n++; fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f, "- [x] Paint\n" + TWO("x")); spawnSync("node", [GATE, "init", f], { env }); const done = fs.readFileSync(f, "utf8");
+  fs.writeFileSync(f, "- [ ] Lock\n" + TWO("x")); spawnSync("node", [GATE, "init", f], { env }); const going = fs.readFileSync(f, "utf8");
+  say(/- \[x\] Paint\n- \[ \] Lint[\s\S]*- \[ \] My work/.test(done) && /- \[x\] Lint/.test(going), "a second plan asks for lint and commit again", done + going);
+}
 { // a new plan always ends with lint and commit
   const f = path.join(root, "seed", ".done-gate", "sess0000", "done-when.md"); n++;
   spawnSync("node", [GATE, "init", f], { env }); const l = fs.existsSync(f) ? fs.readFileSync(f, "utf8") : "";

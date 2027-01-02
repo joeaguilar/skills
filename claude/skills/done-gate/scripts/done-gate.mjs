@@ -12,16 +12,19 @@ const fileFor = (cwd, id) => { // the checklist sits at the top of the project t
 const slash = (p) => p.replace(/\\/g, "/");
 const read = (f) => { try { return fs.readFileSync(f, "utf8"); } catch { return ""; } };
 
+const STANDING = /^(Lint and tests run and pass|My work is committed)/; // the two lines init puts in every list
+
 export function parse(text) { // open tasks, blocked tasks, and a question for the user
   const tasks = []; let waiting = "", fence = false;
   for (const line of text.replace(/<!--[\s\S]*?-->/g, "").split(/\r?\n/)) {
     if (/^\s*(```|~~~)/.test(line)) { fence = !fence; continue; }
     if (fence) continue;
-    const box = line.match(/^\s*(?:[-*]|\d+[.)])\s*\[(.?)\]\s*(\S.*)$/), note = line.match(/^\s*(blocked|waiting)\s*:\s*(\S.*)$/i);
-    if (box) tasks.push({ text: box[2].trim(), done: /x/i.test(box[1]), blocked: "" });
+    const box = line.match(/^\s*(?:[-*]|\d+[.)])\s*\[(.?)\]\s*(\S.*)$/), note = line.match(/^\s*(?:[-*]\s+)?\**(blocked|waiting)\**\s*:\**\s*(\S.*)$/i);
+    if (box) tasks.push({ text: box[2].trim(), done: /[x-]/i.test(box[1]), blocked: "" });
     else if (note?.[1].toLowerCase() === "waiting") waiting = note[2].trim();
     else if (note && tasks.length) tasks.at(-1).blocked = note[2].trim();
   }
+  if (tasks.every((t) => STANDING.test(t.text))) tasks.length = 0; // no steps, so no plan
   return { open: tasks.filter((t) => !t.done && !t.blocked), blocked: tasks.filter((t) => !t.done && t.blocked), waiting };
 }
 
@@ -43,10 +46,10 @@ export function hook(e) {
   if (n > 3) return { systemMessage: `NOT DONE. The agent was reminded 3 times and these are still open:\n${lines}${also}` };
   return { decision: "block", reason: `done-gate: your plan is not finished. These tasks are still open:\n${lines}${also}
 What to do now:
-1. Do each task above. Nothing else is being asked of you.
+1. Do each task above, unless the user has since asked for something else.
 2. Tick it ("- [x]") in ${slash(file)} once it is really done.
-3. Only the user can unblock it? Put "blocked: why" on the line under it.
-4. Need an answer first? Add a line "waiting: your question" and stop.` };
+3. Cannot finish it yourself (it needs the user, or another agent's work is in the way)? Put "blocked: why" on the line under it.
+4. Need an answer first? Add a line "waiting: your question" and stop. The user said stop, pause or just answer? Add "waiting: paused by the user".` };
 }
 
 if (process.argv[2] === "hook") { let out = {}; try { out = hook(JSON.parse(fs.readFileSync(0, "utf8"))); } catch (err) { out = { systemMessage: `done-gate could not read the list: ${err.message}` }; } process.stdout.write(JSON.stringify(out)); }
@@ -55,5 +58,6 @@ if (process.argv[2] === "init") { // make the list, and keep its folder out of g
   fs.mkdirSync(path.dirname(f), { recursive: true });
   const ignore = path.join(path.dirname(path.dirname(f)), ".gitignore"); if (!fs.existsSync(ignore)) fs.writeFileSync(ignore, "*\n");
   if (!fs.existsSync(f)) fs.writeFileSync(f, "# Done when\n\n- [ ] Lint and tests run and pass (tick it if this project has none)\n- [ ] My work is committed (only my files, not another agent's)\n");
+  else if (!parse(read(f)).open.length) fs.writeFileSync(f, read(f).replace(/^(\s*- \[)x(\] (?:Lint and tests run and pass|My work is committed))/gim, "$1 $2")); // the last plan is finished, so this is a new one
   console.log(slash(f));
 }

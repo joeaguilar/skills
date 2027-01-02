@@ -46,6 +46,8 @@ go("a broken counter lets go", "- [ ] Lock\n", "stop", /^NOT DONE/, {}, 1, (d) =
 go("a blocked task is still shown next to an open one", "- [ ] Pick\n  blocked: needs you\n- [ ] Lock\n", "remind", /Blocked: Pick \(needs you\)/);
 go("a question shows when everything else is blocked", "- [ ] Pick\n  blocked: needs you\n\nwaiting: May I?\n", "stop", /May I\?[\s\S]*Blocked: Pick/);
 go("boxes in a tilde fence do not count", "~~~\n- [ ] a\n~~~\n- [x] b\n", "stop");
+go("waiting for background work is not stopping", "- [ ] Lock\n", "stop", /^Waiting for background work[\s\S]*Lock/, { background_tasks: [{ id: "b", type: "shell", status: "running" }] });
+go("finished background work does not excuse an open task", "- [ ] Lock\n", "remind", /Lock/, { background_tasks: [{ id: "b", type: "shell", status: "completed" }] });
 go("a block says what to do next", "- [ ] Lock\n", "remind", /What to do now:\n1\. Do each task[\s\S]*2\. Tick it[\s\S]*done-when\.md[\s\S]*3\. Only the user can unblock it\?[\s\S]*4\. Need an answer/);
 { // a new plan always ends with lint and commit
   const f = path.join(root, "seed", ".done-gate", "sess0000", "done-when.md"); n++;

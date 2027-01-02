@@ -31,6 +31,7 @@ waiting: Which remote should I push to?
 |---|---|
 | no plan, so no list; or everything ticked | you stop, silently |
 | open tasks | you are reminded of them and keep working |
+| open tasks, and background work still running | you stop; the user sees what is open |
 | `blocked: <why>` under a task | that task does not hold you; the user is told why |
 | `waiting: <question>` on its own line | you stop, and the user sees the question. Take the line out once it is answered |
 | the same tasks still open after three reminders | you stop, and the user is told **NOT DONE** |

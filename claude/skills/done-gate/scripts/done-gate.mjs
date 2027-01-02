@@ -35,6 +35,7 @@ export function hook(e) {
   const also = told ? `\n${told}` : "";
   if (waiting) return { systemMessage: `Waiting for you: ${waiting}${open.length ? `\nStill open:\n${lines}` : ""}${also}` };
   if (!open.length) return told ? { systemMessage: told } : {};
+  if (Array.isArray(e.background_tasks) && e.background_tasks.some((t) => t?.status === "running")) return { systemMessage: `Waiting for background work. Still open:\n${lines}${also}` }; // it is called again when that ends
   const mark = path.join(path.dirname(file), "reminded.json"), sig = open.map((t) => t.text).join("\n");
   let m = {}; try { m = JSON.parse(read(mark)) || {}; } catch { /* first time */ }
   const n = m.sig !== sig ? 1 : Number.isInteger(m.n) ? m.n + 1 : 4; // a count it cannot read lets go rather than loop
